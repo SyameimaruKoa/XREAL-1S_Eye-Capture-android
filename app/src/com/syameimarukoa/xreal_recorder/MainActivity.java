@@ -218,6 +218,10 @@ public class MainActivity extends Activity {
         recoverPendingRawRecordings();
         requestRuntimePermissions();
         findDevice();
+        if (outputTree == null && !preferences.getBoolean("folder_prompt_shown", false)) {
+            preferences.edit().putBoolean("folder_prompt_shown", true).apply();
+            openFolderPicker();
+        }
     }
 
     /** Convert raw sidecars left by an interrupted mode-2 recording on next launch. */
@@ -457,13 +461,7 @@ public class MainActivity extends Activity {
         destinationView.setTextColor(onSurfaceColor());
         updateDestination();
         addRow(outputCard, destinationView, 0);
-        folderButton = button("保存先を選ぶ", false, v -> {
-            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-            startActivityForResult(intent, REQ_OUTPUT_FOLDER);
-        });
+        folderButton = button("保存先を選ぶ", false, v -> openFolderPicker());
         addRow(outputCard, folderButton, dp(8));
         resetFolderButton = button("標準の保存先に戻す", false, v -> {
             outputTree = null;
@@ -595,6 +593,18 @@ public class MainActivity extends Activity {
         if (destinationView != null) {
             destinationView.setText("保存先: " + outputLabel);
         }
+    }
+
+    private void openFolderPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        // Start where recordings already go, so the user can simply confirm.
+        Uri initial = DocumentsContract.buildTreeDocumentUri(
+                "com.android.externalstorage.documents", "primary:DCIM/100XREAL");
+        intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initial);
+        startActivityForResult(intent, REQ_OUTPUT_FOLDER);
     }
 
     @Override
