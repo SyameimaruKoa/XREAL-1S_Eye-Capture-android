@@ -2911,3 +2911,13 @@
 | UVC HEVC | XREAL 1S / 3,253行 | XREAL 1S / 3,105行 |
 
 - ★v2.3.1 として公開する。
+
+## ★デフォルト標準MP4化と v2.3.2 公開（2026-11-29 02:2x〜02:4x JST）
+- デフォルト保存モードを fMP4 → 標準MP4（RAW 後処理）に変更（commit `2be568d`）。`RecordService` の field/prefs デフォルトと `MainActivity` の表示初期値を変更。
+- README に「デフォルトは標準 MP4」「fMP4 は PC 後処理が必要」「gyro2bb の使い方（clone → git apply → cargo build → gyro2bb file.mp4 → .csv を Gyroflow へ）」を明記。
+- 現行 APK（commit `2be568d`）で全画質 × 出力方法を再検証:
+  - 標準MP4（デフォルト）: 720p30 3,044,699B / XREAL 1S 2,695行、1600p30 2,522,607B / 2,669行、1600p60 7,205,272B / 2,656行、UVC 1,014,669B / 3,069行。すべて DCIM/100XREAL に保存、hevc/aac/bin_data、decode OK。
+  - fMP4: 720p30 2,974,161B / 2,708行、1600p30 2,622,364B / 2,688行、1600p60 7,607,265B / 2,683行、UVC 1,177,979B / 5,867行。すべて DCIM 保存、3トラック、XREAL 1S。
+  - RAW_ONLY: Android/data に `xreal_*.hevc4`(7,404,936B) + `xreal_*.aac4`(49,382B) + `xreal_*.gcsv`(194,919B) の3ファイル。
+- 初期状態で UI の保存モード表示が「生保存→停止時にMP4変換」であることを確認。
+- ★v2.3.2 として公開する。
