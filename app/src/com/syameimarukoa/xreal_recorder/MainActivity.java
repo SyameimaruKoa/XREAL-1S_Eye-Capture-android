@@ -601,7 +601,7 @@ public class MainActivity extends Activity {
                 | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         // Start where recordings already go, so the user can simply confirm.
-        Uri initial = DocumentsContract.buildTreeDocumentUri(
+        Uri initial = DocumentsContract.buildDocumentUri(
                 "com.android.externalstorage.documents", "primary:DCIM/100XREAL");
         intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initial);
         startActivityForResult(intent, REQ_OUTPUT_FOLDER);
