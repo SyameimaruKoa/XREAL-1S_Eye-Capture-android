@@ -2921,3 +2921,13 @@
   - RAW_ONLY: Android/data に `xreal_*.hevc4`(7,404,936B) + `xreal_*.aac4`(49,382B) + `xreal_*.gcsv`(194,919B) の3ファイル。
 - 初期状態で UI の保存モード表示が「生保存→停止時にMP4変換」であることを確認。
 - ★v2.3.2 として公開する。
+
+## ★SAF を RAW 出力専用に限定し、3×4 検証と v2.4 公開（2026-11-29 03:4x〜04:0x JST）
+- ユーザー指摘で、SAF フォルダ選択を全保存モードに適用していたのを修正。RAW のみが `outputTree` を使い、標準MP4/fMP4 は MediaStore（DCIM/100XREAL）に直接公開（commit `d75aef5`）。
+- 初回起動時の SAF 自動プロンプトを削除。保存先ボタンは DCIM/100XREAL を初期位置として開く（commit `bde24f0` / `b251cad`）。
+- publish を writer 完了後（`finishSession()`）に移動（commit `9cee3bf`）。
+- 現行 APK（commit `d75aef5`）で 3 出力方法 × 4 画質 = 12 通りを検証:
+  - fMP4: 720p30 2,746行、1600p30 2,912行、1600p60 2,913行、UVC 3,114行。すべて hevc/aac/bin_data、DCIM 保存、gyro2bb `XREAL 1S`。
+  - 標準MP4: 720p30 2,657行、1600p30 2,654行、1600p60 2,869行、UVC 3,269行。同上。
+  - RAW_ONLY: 720p30(hevc 1.7MB)、1600p30(1.4MB)、1600p60(5.2MB)、UVC(675KB) すべて Android/data に hevc4 + aac4(49KB) + gcsv(〜200KB) の3ファイル。
+- ★v2.4 として公開する。
