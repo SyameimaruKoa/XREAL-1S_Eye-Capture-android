@@ -633,7 +633,9 @@ public final class RecordService extends Service {
             gyroFile = new File(dir, "xreal_" + ts + ".gcsv");
         }
         long captureTimeMs = System.currentTimeMillis();
-        RecordingOutput output = RecordingOutput.create(this, outputTree, captureTimeMs);
+        // SAF is only for RAW dumps. MP4 modes publish through MediaStore.
+        RecordingOutput output = RecordingOutput.create(this,
+                rawOnly ? outputTree : null, captureTimeMs);
         RecordingMuxer muxer = null;
         String mp4Name;
         if (!rawMode) {

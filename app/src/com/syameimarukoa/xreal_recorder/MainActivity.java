@@ -218,10 +218,6 @@ public class MainActivity extends Activity {
         recoverPendingRawRecordings();
         requestRuntimePermissions();
         findDevice();
-        if (outputTree == null && !preferences.getBoolean("folder_prompt_shown", false)) {
-            preferences.edit().putBoolean("folder_prompt_shown", true).apply();
-            openFolderPicker();
-        }
     }
 
     /** Convert raw sidecars left by an interrupted mode-2 recording on next launch. */
