@@ -574,6 +574,13 @@ public final class RecordService extends Service {
         }
         Session session = (Session) retired;
         session.writer.finish();
+        if (session.output != null) {
+            try {
+                session.output.complete();
+            } catch (Throwable t) {
+                Log.e(TAG, "could not publish recording", t);
+            }
+        }
         if (session.hevcOut != null) {
             try {
                 session.hevcOut.close();
@@ -798,9 +805,6 @@ public final class RecordService extends Service {
                                                 finalImu.getFirstTimestampNs() / 1000L,
                                                 out);
                                         Log.i(TAG, "raw convert result=" + err);
-                                        if (err == null && finalOutput != null) {
-                                            finalOutput.complete();
-                                        }
                                     } catch (Throwable t) {
                                         Log.e(TAG, "raw conversion failed", t);
                                     }
@@ -899,10 +903,6 @@ public final class RecordService extends Service {
                                     Log.e(TAG, "documents gcsv write failed", t);
                                 }
                             }
-                        } finally {
-                            if (finalOutput != null) {
-                                finalOutput.complete();
-                            }
                         }
                     }
                 }
@@ -940,7 +940,7 @@ public final class RecordService extends Service {
                 });
 
         audioRef.set(audio);
-        Session session = new Session(writer, muxer, audio, imu, gyroSink, hevcOut,
+        Session session = new Session(writer, muxer, output, audio, imu, gyroSink, hevcOut,
                 hevcFile, new boolean[1], finalStats);
         if (!sessions.install(session, generation)) {
             // A stall retired the state while this session was being built: discard
@@ -1238,6 +1238,7 @@ public final class RecordService extends Service {
     private static final class Session {
         final VideoWriter writer;
         final RecordingMuxer muxer;
+        final RecordingOutput output;
         final AudioSource audio;
         final GlassesImuClient imu;
         final GcsvStreamSink gyroSink;
@@ -1246,11 +1247,12 @@ public final class RecordService extends Service {
         final boolean[] csdSent;
         final SessionStats stats;
 
-        Session(VideoWriter writer, RecordingMuxer muxer, AudioSource audio,
+        Session(VideoWriter writer, RecordingMuxer muxer, RecordingOutput output, AudioSource audio,
                 GlassesImuClient imu, GcsvStreamSink gyroSink, FileOutputStream hevcOut,
                 File hevcFile, boolean[] csdSent, SessionStats stats) {
             this.writer = writer;
             this.muxer = muxer;
+            this.output = output;
             this.audio = audio;
             this.imu = imu;
             this.gyroSink = gyroSink;
