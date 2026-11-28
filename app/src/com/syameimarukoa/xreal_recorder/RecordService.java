@@ -903,6 +903,9 @@ public final class RecordService extends Service {
                                     Log.e(TAG, "documents gcsv write failed", t);
                                 }
                             }
+                        } finally {
+                            // Publishing is done in finishSession() after the
+                            // writer (and thus the native muxer) has finished.
                         }
                     }
                 }
