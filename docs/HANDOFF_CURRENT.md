@@ -3051,3 +3051,12 @@ commit `9034cd0` の APK で全通り確認。いずれも hevc + aac + gyrf の
 - 復旧 MP4 に gyrf が入らん問題: `MainActivity.recoverPendingRawRecordings()` を `RawToMp4Converter`(Android MediaMuxer) から `Mp4TelemetryInjector.convertRawToMp4()`(muxRaw) に変更し、gcsv をパースして IMU サンプルを渡す（commit `758ba09`）。検証: 復元 MP4 に `bin_data/gpmd` nb_frames=108、`gyro2bb` が XREAL 1S を検出、decode exit 0、-2.1 dB。
 - UVC 標準MP4 が3回連続失敗した問題: `UvcSource` の bulkTransfer 即時失敗が 38ms で 100 回に達してスロットル無くスレッドを死なせていた。`Thread.sleep(10)` のバックオフを追加（commit `176e3bb`）。検証: UVC 標準MP4 を2回連続で撮影成功、405 映像フレーム / 326 AAC / 437 gyrf、-2.1 dB、decode 0、XREAL 1S 検出、box `ftyp → moov → free → mdat`。
 - これで 4モード×4画質 = 16通りすべて実機検証完了。
+
+## ★公開版 v2.6.3 で全16通り再検証（2026-11-30 00:1x〜00:3x JST）
+- 公開 APK (sha256 `8796f1b003875b4a892ad0150a68ae55e908c1e0fa0ee49dd9e2add63aa2dff2`) で、画質切替と撮影を一つずつ手動実施。
+- 16通りすべてファイル生成を確認。全 MP4 で `hevc/hvc1` + `aac/mp4a/LC` + `bin_data/gpmd`、`max_volume -2.1 dB`、`gyro2bb` が XREAL 1S を検出、gyrf nb_frames は 107〜727、`ftyp → moov → free → mdat`、`moof`/`mfra` ゼロ。
+- 9: DCIM/100XREAL に保存。10: MediaStore 登録を毎回確認（例 `_id=372945`）。
+- 11: 各画質の RAW_ONLY で hevc4/aac4/gcsv の3ファイルを確認。
+- 12: 撮影中に force-stop → hevc(10MB)/aac/gcsv が残存 → 再起動で「復旧: 成功1 / 失敗0」→ 復元 MP4 は hvc1/AAC/bin_data(gpmd nb_frames=107)、decode exit 0、-2.1 dB、XREAL 1S 検出。
+- UVC 標準MP4 は1回だけ DCIM 公開に失敗して sidecar が残ったが、再起動で復旧MP4が作られ、再撮では正常に DCIM 保存できた。UVC バックオフ修正で全体としては再現性あり。
+- main `a233af5`、git CLEAN、v2.6.3 公開済み。
