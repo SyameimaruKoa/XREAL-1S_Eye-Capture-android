@@ -16,6 +16,7 @@ final class StreamingMuxSink implements RecordingMuxer {
     private int pendingWidth;
     private int pendingHeight;
     private byte[] pendingCsd;
+    private byte[] pendingAudioCsd;
     private byte[] gyrfHeader;
     private boolean gyrfHeaderWritten;
     private byte[] pendingFrame;
@@ -53,6 +54,13 @@ final class StreamingMuxSink implements RecordingMuxer {
 
     @Override
     synchronized public void addAudioTrack(MediaFormat format) {
+        java.nio.ByteBuffer buf = format.getByteBuffer("csd-0");
+        if (buf != null) {
+            byte[] csd = new byte[buf.remaining()];
+            buf.duplicate().get(csd);
+            pendingAudioCsd = csd;
+            android.util.Log.i("XrealRec", "audio csd len=" + csd.length);
+        }
     }
 
     @Override
@@ -93,6 +101,9 @@ final class StreamingMuxSink implements RecordingMuxer {
             if (handle == 0) {
                 fail("openMux returned no handle");
                 return;
+            }
+            if (pendingAudioCsd != null) {
+                GyroflowInjector.setAudioCsd(handle, pendingAudioCsd);
             }
             if (pendingFrame != null) {
                 byte[] held = pendingFrame;
