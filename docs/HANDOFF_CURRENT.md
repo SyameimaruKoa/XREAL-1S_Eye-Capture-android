@@ -2953,3 +2953,9 @@
 - native 側は `build_mux(..., false)` → `octx.write_header()`、`av_write_frame` に変更済み（commit `5145d2a` / `16a2f6a` / `9c41251`）。so も再ビルド済み。
 - 以前の APK で直接MP4を撮った文件时 moof が 503 個出ており、non-fragmented になっていない。
 - 端末はグラス未接続（「XREAL 1S が見つかりません」）で、これ以上の実機検証は不可。v2.5 は公開済みのまま、4モード目は未公開。
+
+## ★直接MP4 モードの不具合（2026-11-29 16:2x〜16:3x JST）
+- `SAVE_MODE_DIRECT` がバリデーションから漏れており mode 3 が fMP4 に潰されていたのを修正（commit `a2dd3f2`）。`open mux direct=true` を確認。
+- native を `write_header()` + `av_write_frame` に変更し、box 構造 `ftyp → free → mdat → moov`（non-fragmented / moof 無し）を確認。3トラック、gyro2bb `XREAL 1S` / 185,339 行で読める。
+- ただし停止時に `mux fail: writeGyrf failed` が 1回出る。さらに UVC で撮った後に「未変換の録画を復旧: 成功0 / 失敗4」が表示され、直接MP4 の停止処理が安定していない。
+- 4モード × 4画質の全16通りは未検証（direct の 720p30 / 1600p30 / 1600p60 は OK、UVC は停止時エラー）。v2.5 は公開済みのまま、4モード目は未公開。
