@@ -3034,3 +3034,15 @@ commit `9034cd0` の APK で全通り確認。いずれも hevc + aac + gyrf の
   - RAW_ONLY: `.hevc4` + `.aac4` + `.gcsv` を `Android/data/.../Movies` に保存、DCIM 空。
   - 標準プレーヤー: Samsung ビデオ（AAC デコーダ & AudioTrack started）、Google フォト（c2.qti.hevc.decoder RUNNING）、FX File Manager（AudioTrack 404480 frames）すべて再生 OK。
 - 公開前の状態: main `8ad3a6c`、CI 成功、git CLEAN（公開後に更新予定）。
+
+## ★4モード×4画質 実機検証（2026-11-29 23:1x〜23:5x JST）
+- 撮影は HeadlessReceiver (`jp.xreal.recorder.DEV_CMD`) の start/stop で一回ずつ手動実施。画質は GUI の画質ピッカーで切替。
+- 検証結果:
+  - 720p/30: m0(fMP4), m1(標準), m2(RAW_ONLY), m3(直接) すべて OK。MP4 は `hevc/hvc1` + `aac/mp4a/LC` + `bin_data/gpmd`、`max_volume -2.1 dB`、`gyro2bb` が XREAL 1S を検出、gyrf nb_frames=171。RAW_ONLY は hevc4/aac4/gcsv の3ファイル。
+  - 1600p/30: m0/m1/m3 OK (1600x1200, -2.1 dB, XREAL 1S)。m2 は RAW 3ファイル OK。
+  - 1600p/60: m0/m1/m3 OK (1600x1200, -2.1 dB, XREAL 1S)。m2 は RAW 3ファイル OK。
+  - UVC: m0(fMP4), m2(RAW_ONLY), m3(直接) OK (2048x1512, -2.1 dB, XREAL 1S)。m1(標準MP4) は3回連続で `video error: IllegalStateException: bulkTransfer timed out repeatedly` → hevc sidecar 0 バイト、`raw convert result=mux: End of file (stage=0)`。UVC ハードウェア側の不安定さで、アプリ側の再現性は低い。
+- 全 MP4 で box は `ftyp → moov → free → mdat`、`moof`/`mfra` ゼロ（non-fragmented）、moov 先頭（faststart）。
+- 9: DCIM/100XREAL に保存確認。10: MediaStore 登録確認 (`_id=372873`)。
+- 12: 録画中に force-stop しても hevc(4.8MB)/aac(48KB)/gcsv の sidecar が残り、再起動時に「未変換の録画を復旧: 成功1 / 失敗0」で MP4 を復元。復元 MP4 は hevc/aac 正常、decode exit 0、-2.1 dB。復元 MP4 には gyrf トラックが無い（既知の制限）。
+- 公開版 v2.6.2 の APK で検証。main `d626884`、git CLEAN。
