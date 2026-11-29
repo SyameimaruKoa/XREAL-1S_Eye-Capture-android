@@ -17,6 +17,7 @@ final class StreamingMuxSink implements RecordingMuxer {
     private int pendingHeight;
     private byte[] pendingCsd;
     private byte[] pendingAudioCsd;
+    private boolean audioLogged;
     private byte[] gyrfHeader;
     private boolean gyrfHeaderWritten;
     private byte[] pendingFrame;
@@ -133,6 +134,13 @@ final class StreamingMuxSink implements RecordingMuxer {
         }
         if (!GyroflowInjector.writeAudio(handle, data, ptsUs)) {
             fail("writeAudio failed");
+        } else if (!audioLogged) {
+            StringBuilder h = new StringBuilder();
+            for (int i = 0; i < Math.min(12, data.length); i++) {
+                h.append(String.format("%02x", data[i] & 0xff));
+            }
+            android.util.Log.i("XrealRec", "audio first frame len=" + data.length + " head=" + h);
+            audioLogged = true;
         }
     }
 
