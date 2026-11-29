@@ -27,6 +27,8 @@ final class GyroflowInjector {
     /** Returns null on success, otherwise the FFmpeg error text. */
     static native String openMuxError(String output, int width, int height, byte[] csd);
 
+    static native String openDirectMuxError(String output, int width, int height, byte[] csd);
+
     static native long lastHandle();
 
     static native boolean inject(String telemetryDir, String video, String output);

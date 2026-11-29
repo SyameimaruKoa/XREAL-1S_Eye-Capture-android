@@ -61,9 +61,10 @@ public final class RecordService extends Service {
     public static final int ROUTE_UVC_HEVC = 1;
     // Standard post-rewrite MP4 removed: two full writes were bad for Flash and
     // lost all motion on abnormal termination. fMP4 is the only embedded mode.
-    public static final int SAVE_MODE_FMP4 = 0;      // mode 1: fragmented MP4, single write
-    public static final int SAVE_MODE_RAW = 1;       // mode 2: raw sidecars then convert
-    public static final int SAVE_MODE_RAW_ONLY = 2;  // mode 3: raw sidecars only, no MP4
+    public static final int SAVE_MODE_FMP4 = 0;      // fragmented MP4, single write
+    public static final int SAVE_MODE_RAW = 1;       // raw sidecars then convert
+    public static final int SAVE_MODE_RAW_ONLY = 2;  // raw sidecars only, no MP4
+    public static final int SAVE_MODE_DIRECT = 3;    // non-fragmented MP4, single write
     public static final String EXTRA_SAVE_MODE = "save_mode";
     public static final String PREF_SAVE_MODE = "save_mode";
 
@@ -309,7 +310,8 @@ public final class RecordService extends Service {
     private void runRecording() {
         final boolean rawMode = saveMode == SAVE_MODE_RAW || saveMode == SAVE_MODE_RAW_ONLY;
         final boolean rawOnly = saveMode == SAVE_MODE_RAW_ONLY;
-        final boolean fmp4Mode = saveMode == SAVE_MODE_FMP4;
+        final boolean fmp4Mode = saveMode == SAVE_MODE_FMP4
+                || saveMode == SAVE_MODE_DIRECT;
         VideoSource videoSource = null;
 
         try {
@@ -642,8 +644,9 @@ public final class RecordService extends Service {
             mp4Name = output.getFilename();
             // Raw HEVC/AAC are staged; FFmpeg writes the final fragmented MP4
             // with gyrf at stop time. media3's muxer is no longer needed.
-            muxer = fmp4Mode ? output.openFragmentedMuxer()
-                    : output.openMuxer();
+            muxer = (saveMode == SAVE_MODE_DIRECT)
+                    ? output.openDirectMuxer()
+                    : (fmp4Mode ? output.openFragmentedMuxer() : output.openMuxer());
         } else {
             // Use the published name so the converted file can be copied to
             // the MediaStore entry created by RecordingOutput.create().

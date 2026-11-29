@@ -148,12 +148,21 @@ final class RecordingOutput {
         return new StreamingMuxerSink(muxer);
     }
 
-    /** One continuous write to the app-owned file; MediaScanner publishes it. */
+    /** One continuous fragmented write to the app-owned file. */
     RecordingMuxer openFragmentedMuxer() throws IOException {
+        return openStreamingMux(false);
+    }
+
+    /** One continuous non-fragmented write, no post-processing at stop. */
+    RecordingMuxer openDirectMuxer() throws IOException {
+        return openStreamingMux(true);
+    }
+
+    private RecordingMuxer openStreamingMux(boolean direct) throws IOException {
         if (outputFile.exists() && !outputFile.delete()) {
             throw new IOException("Could not clear " + outputFile.getName());
         }
-        rawSink = new StreamingMuxSink(outputFile);
+        rawSink = new StreamingMuxSink(outputFile, direct);
         return rawSink;
     }
 

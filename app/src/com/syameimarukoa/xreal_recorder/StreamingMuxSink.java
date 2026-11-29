@@ -8,6 +8,7 @@ import java.io.File;
 /** Writes video/audio straight into the final MP4 via the JNI muxer. */
 final class StreamingMuxSink implements RecordingMuxer {
     private final File output;
+    private final boolean direct;
     private long handle;
     private boolean failed;
     private boolean closed;
@@ -22,9 +23,10 @@ final class StreamingMuxSink implements RecordingMuxer {
     private boolean pendingFrameKey;
     private String error = "";
 
-    StreamingMuxSink(File output) {
+    StreamingMuxSink(File output, boolean direct) {
         android.util.Log.i("XrealRec", "mux output=" + output.getAbsolutePath());
         this.output = output;
+        this.direct = direct;
     }
 
     File outputFile() {
@@ -77,8 +79,11 @@ final class StreamingMuxSink implements RecordingMuxer {
                 return;
             }
             android.util.Log.i("XrealRec", "deferred open csd=" + csd.length);
-            String err = GyroflowInjector.openMuxError(output.getAbsolutePath(),
-                    pendingWidth, pendingHeight, csd);
+            String err = direct
+                    ? GyroflowInjector.openDirectMuxError(output.getAbsolutePath(),
+                            pendingWidth, pendingHeight, csd)
+                    : GyroflowInjector.openMuxError(output.getAbsolutePath(),
+                            pendingWidth, pendingHeight, csd);
             if (err != null) {
                 fail("openMux failed: " + err);
                 return;
