@@ -344,7 +344,7 @@ fn mux_with_ffmpeg_next(
 
 static MUX_STAGE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
-fn mux_raw_files(hevc: &Path, aac: &Path, output: &Path,
+fn mux_raw_files(hevc: &Path, aac: &Path, output: &Path, output_fd: Option<std::os::fd::RawFd>,
                  payloads: &[Vec<u8>], frame_pts_us: &[i64], frame_dur_us: &[i64]
 ) -> Result<(), ffmpeg_next::Error> {
     use ffmpeg_next::{format, ffi, Dictionary, Packet, Rational};
@@ -357,7 +357,14 @@ use ffmpeg_next::packet::Mut as _;
     let mut aopts = Dictionary::new();
     aopts.set("format", "aac");
     let mut actx = format::input_with_dictionary(aac, aopts)?;
-    let mut octx = format::output(output)?;
+    let mut octx = match output_fd {
+        Some(fd) => {
+            let file = unsafe { std::fs::File::from_raw_fd(fd) };
+            let io = StreamIo::from_write_seek(file)?;
+            format::output_to_stream(io, Some("recording.mp4"), Some("mp4"))?
+        }
+        None => format::output(output)?,
+    };
 
     let add_stream = |octx: &mut format::context::Output,
                       par: *const ffi::AVCodecParameters,
@@ -544,7 +551,7 @@ pub extern "C" fn Java_com_syameimarukoa_xreal_1recorder_GyroflowInjector_muxRaw
         Ok(x) => x,
         Err(e) => { log::error!("{e}"); return std::ptr::null_mut(); }
     };
-    match mux_raw_files(Path::new(&h), Path::new(&a), Path::new(&o), &payloads, &pts, &dur) {
+    match mux_raw_files(Path::new(&h), Path::new(&a), Path::new(&o), None, &payloads, &pts, &dur) {
         Ok(()) => std::ptr::null_mut(),
         Err(e) => {
             log::error!("ffmpeg mux failed: {e}");
@@ -557,6 +564,34 @@ pub extern "C" fn Java_com_syameimarukoa_xreal_1recorder_GyroflowInjector_muxRaw
     }
 }
 
+
+/// Convert raw HEVC/AAC/telemetry straight into the final MediaStore fd.
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_com_syameimarukoa_xreal_1recorder_GyroflowInjector_muxRawFd(
+    mut env: JNIEnv, _class: JClass,
+    hevc: JString, aac: JString, telemetry: JString, fd: jint,
+) -> jstring {
+    let h: String = match env.get_string(&hevc) { Ok(v) => v.into(), Err(_) => return std::ptr::null_mut() };
+    let a: String = match env.get_string(&aac) { Ok(v) => v.into(), Err(_) => return std::ptr::null_mut() };
+    let t: String = match env.get_string(&telemetry) { Ok(v) => v.into(), Err(_) => return std::ptr::null_mut() };
+    let messages = match load_messages(Path::new(&t)) {
+        Ok(m) => m,
+        Err(e) => { log::error!("{e}"); return std::ptr::null_mut(); }
+    };
+    let (payloads, pts, dur) = match build_packets(&messages) {
+        Ok(x) => x,
+        Err(e) => { log::error!("{e}"); return std::ptr::null_mut(); }
+    };
+    match mux_raw_files(Path::new(&h), Path::new(&a), Path::new(""),
+                        Some(fd as std::os::fd::RawFd), &payloads, &pts, &dur) {
+        Ok(()) => std::ptr::null_mut(),
+        Err(e) => match env.new_string(format!("mux: {e} (stage={})",
+                MUX_STAGE.load(std::sync::atomic::Ordering::Relaxed))) {
+            Ok(v) => v.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        },
+    }
+}
 
 #[cfg(test)]
 mod host_tests {
@@ -590,7 +625,7 @@ mod host_tests {
         mux_raw_files(
             Path::new("/tmp/opencode/extracted.hevc"),
             Path::new("/tmp/opencode/test.aac"),
-            Path::new("/tmp/opencode/host_mux_test.mp4"),
+            Path::new("/tmp/opencode/host_mux_test.mp4"), None,
             &payloads, &pts, &dur,
         ).unwrap();
         println!("wrote /tmp/opencode/host_mux_test.mp4");

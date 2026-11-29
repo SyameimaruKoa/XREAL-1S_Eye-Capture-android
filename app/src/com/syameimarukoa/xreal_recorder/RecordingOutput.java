@@ -180,6 +180,15 @@ final class RecordingOutput {
         return "/proc/self/fd/" + rawPfd.getFileDescriptor();
     }
 
+    /** Truncated fd of the final file for RAW conversion. */
+    int openRawFd() throws IOException {
+        rawPfd = resolver.openFileDescriptor(uri, "rwt");
+        if (rawPfd == null) {
+            throw new IOException("Could not open the final MP4 fd");
+        }
+        return rawPfd.getFileDescriptor();
+    }
+
     void closeRawOutput() throws IOException {
         if (rawPfd != null) {
             rawPfd.close();

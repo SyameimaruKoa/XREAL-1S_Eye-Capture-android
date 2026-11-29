@@ -833,7 +833,7 @@ public final class RecordService extends Service {
                                                 : (spanNs > 0 ? spanNs / 1000L : 0L);
                                         // Write straight into the final MediaStore fd:
                                         // no Android/data staging copy at stop time.
-                                        File out = new File(finalOutput.openRawOutputPath());
+                                        int outFd = finalOutput.openRawFd();
                                         File hevcInput = hevcRaw;
                                         byte[] head = readHead(hevcRaw, 4 * 1024 * 1024);
                                         byte[] csdBytes = UvcSource.extractCsd(head);
@@ -850,14 +850,14 @@ public final class RecordService extends Service {
                                             }
                                             hevcInput = prefixed;
                                         }
-                                        String err = Mp4TelemetryInjector.convertRawToMp4(
+                                        String err = Mp4TelemetryInjector.convertRawToMp4Fd(
                                                 RecordService.this, hevcInput, aacRaw,
                                                 videoSource.getWidth(),
                                                 videoSource.getHeight(),
                                                 videoSource.getFrameRate(),
                                                 durationUs, 1000, "xYz", imuSamples,
                                                 finalImu.getFirstTimestampNs() / 1000L,
-                                                out);
+                                                outFd);
                                         Log.i(TAG, "raw convert result=" + err);
                                         finalOutput.closeRawOutput();
                                         finalOutput.complete();

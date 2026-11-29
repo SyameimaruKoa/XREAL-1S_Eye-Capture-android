@@ -41,4 +41,7 @@ final class GyroflowInjector {
 
     /** Convert raw HEVC + ADTS AAC + gyrf frames to an MP4 (no device needed). */
     static native String muxRaw(String hevc, String aac, String telemetryDir, String output);
+
+    /** Convert raw streams directly into the final file fd; no staging copy. */
+    static native String muxRawFd(String hevc, String aac, String telemetryDir, int fd);
 }
