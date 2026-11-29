@@ -3060,3 +3060,8 @@ commit `9034cd0` の APK で全通り確認。いずれも hevc + aac + gyrf の
 - 12: 撮影中に force-stop → hevc(10MB)/aac/gcsv が残存 → 再起動で「復旧: 成功1 / 失敗0」→ 復元 MP4 は hvc1/AAC/bin_data(gpmd nb_frames=107)、decode exit 0、-2.1 dB、XREAL 1S 検出。
 - UVC 標準MP4 は1回だけ DCIM 公開に失敗して sidecar が残ったが、再起動で復旧MP4が作られ、再撮では正常に DCIM 保存できた。UVC バックオフ修正で全体としては再現性あり。
 - main `a233af5`、git CLEAN、v2.6.3 公開済み。
+
+## ★バージョン表示とキャッシュ溜まりの修正（2026-11-30 00:4x JST）
+- 報告: アプリのバージョン表記が `2` のまま。`AndroidManifest.xml` は `versionCode=26` / `versionName="2"`。
+- 報告: キャッシュとデータが溜まる。撮影・保存処理には触らない前提で、一時ファイルの後始末だけを修正する。
+- 作業前: main `bc9d6cf`、git CLEAN、実機ロック済み。Android/data/.../Movies と cache は空。
