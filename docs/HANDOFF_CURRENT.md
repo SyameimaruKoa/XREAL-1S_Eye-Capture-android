@@ -3011,3 +3011,16 @@ commit `9034cd0` の APK で全通り確認。いずれも hevc + aac + gyrf の
 - `aac_adtstoasc` を streaming に適用すると音声トラックが消える。`setAudioCsd()` で profile=LC / extradata=2bytes を設定しても音量は -53.5dB のまま。
 - 標準MP4（RAW 後処理）だけ -2.1dB で正常。JNI streaming 経由の AAC が無音になる原因は未特定。
 - 作業 main `f579fa5`、git CLEAN。v2.6.1 が公開済みの最新版。修正は未公開。
+
+## ★sidecar remux 方式への切替とグラス接続障害（2026-11-29 22:xx JST）
+- 全 MP4 モードで HEVC/AAC sidecar を書き、停止時に `Mp4TelemetryInjector.convertRawToMp4()`（`toAdts()` → `mux_raw_files()`）で MP4 を生成する方式に変更（commit `f0424a7`）。
+- この経路は標準MP4 で `max_volume: -2.1 dB` を確認済みの AAC 変換を使うので、streaming の無音問題を回避できるはず。
+- `hvc1` + faststart（commit `884e9c1`）も全モードに適用済み。
+- 実機検証は未完了。XREAL 1S 本体が `169.254.2.1` の ping / HTTP(:50180) に応答しなくなり、USB 抜き差し・電源再起動・eth0 リセットでも復帰せず。ARP は REACHABLE だが ICMP 不通。
+- 次回グラス接続が復帰したら、直接MP4 / fMP4 を撮って次を確認する:
+  - sidecar(`.hevc` / `.aac`) が Android/data/.../Movies に作られること
+  - `streaming remux result` ログが出ること
+  - 出力 MP4 の `ffprobe` で video=hvc1 / audio=aac / data=bin_data
+  - `ffmpeg -af volumedetect` で `max_volume` が -10dB 以上
+  - Samsung ビデオ / Google フォト / FX File Manager で再生
+- 現在 main `f0424a7`。v2.6.1 が公開済みの最新版。修正は未公開。
