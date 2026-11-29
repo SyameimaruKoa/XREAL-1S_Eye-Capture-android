@@ -131,12 +131,15 @@ jar uf "$BUILD/base.apk" \
 
 KEYSTORE="${KEYSTORE:-}"
 if [[ -z "$KEYSTORE" ]]; then
-  KEYSTORE="$BUILD/debug.keystore"
-  keytool -genkeypair -noprompt \
-    -keystore "$KEYSTORE" -alias androiddebugkey \
-    -storepass android -keypass android \
-    -keyalg RSA -keysize 2048 -validity 10000 \
-    -dname "CN=Android Debug,O=Android,C=US"
+  KEYSTORE="$ROOT/.cache/debug.keystore"
+  if [[ ! -f "$KEYSTORE" ]]; then
+    mkdir -p "$(dirname "$KEYSTORE")"
+    keytool -genkeypair -noprompt \
+      -keystore "$KEYSTORE" -alias androiddebugkey \
+      -storepass android -keypass android \
+      -keyalg RSA -keysize 2048 -validity 10000 \
+      -dname "CN=Android Debug,O=Android,C=US"
+  fi
   KEYSTORE_PASSWORD=android
   KEY_PASSWORD=android
   KEY_ALIAS=androiddebugkey
