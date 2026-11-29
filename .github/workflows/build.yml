@@ -79,7 +79,8 @@ jobs:
                      'GlassesRecoveryPlan','GlassesStartupPlan','GyroCsvFormatter','GyroflowProto',
                      'ImuReportParser','SessionRegistry','SessionStats','TcpDriftGate',
                      'TcpReadProgress','TcpTimestampRecovery','UsbMicrophoneSelector',
-                     'VideoProgressWatchdog','VideoWriter')
+                     'VideoProgressWatchdog','VideoWriter',
+                     'StreamingGyroflowMuxer','StreamingMuxerSink')
           $src = $names | ForEach-Object { "app\src\com\syameimarukoa\xreal_recorder\$_.java" }
           # *Gen.java are generator sources; compile them too, but only run *Test.java.
           $tests = Get-ChildItem tests\*.java | ForEach-Object { $_.FullName }
