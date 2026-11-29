@@ -148,21 +148,25 @@ final class RecordingOutput {
         return new StreamingMuxerSink(muxer);
     }
 
-    /** One continuous fragmented write to the app-owned file. */
-    RecordingMuxer openFragmentedMuxer() throws IOException {
-        return openStreamingMux(false);
+    /** One continuous fragmented write to the final user-visible file. */
+    RecordingMuxer openFragmentedMuxer(long frameDurUs) throws IOException {
+        return openStreamingMux(false, frameDurUs);
     }
 
     /** One continuous non-fragmented write, no post-processing at stop. */
-    RecordingMuxer openDirectMuxer() throws IOException {
-        return openStreamingMux(true);
+    RecordingMuxer openDirectMuxer(long frameDurUs) throws IOException {
+        return openStreamingMux(true, frameDurUs);
     }
 
-    private RecordingMuxer openStreamingMux(boolean direct) throws IOException {
-        if (outputFile.exists() && !outputFile.delete()) {
-            throw new IOException("Could not clear " + outputFile.getName());
+    private RecordingMuxer openStreamingMux(boolean direct, long frameDurUs) throws IOException {
+        ParcelFileDescriptor pfd = resolver.openFileDescriptor(uri, "rw");
+        if (pfd == null) {
+            throw new IOException("Could not open the final MP4 fd");
         }
-        rawSink = new StreamingMuxSink(outputFile, direct);
+        // The native muxer takes ownership of the detached fd and closes it when
+        // the trailer is written. Java must not close it here.
+        int fd = pfd.detachFd();
+        rawSink = new StreamingMuxSink(fd, direct, frameDurUs);
         return rawSink;
     }
 
@@ -171,22 +175,11 @@ final class RecordingOutput {
             return;
         }
         completed = true;
-        if (uri == null || !outputFile.exists()) {
+        if (uri == null) {
             return;
         }
-        // The recording was written to the app-owned file for crash safety.
-        // Publish it to the user-visible location only once it is complete.
-        try (InputStream in = new FileInputStream(outputFile);
-             OutputStream out = resolver.openOutputStream(uri, "w")) {
-            if (out == null) {
-                throw new IOException("Could not open the recording for publishing");
-            }
-            byte[] buf = new byte[65536];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
-            }
-        }
+        // The muxer wrote straight into this MediaStore fd. Only the pending
+        // flag has to be cleared; there is no staging copy to publish.
         if (pendingMedia) {
             ContentValues values = new ContentValues();
             values.put(MediaStore.MediaColumns.IS_PENDING, 0);
@@ -204,12 +197,13 @@ final class RecordingOutput {
         return filename;
     }
 
-    void writeMetadata(String json) throws IOException {
+    void writeMetadata(String json, Uri sidecarTree) throws IOException {
+        Uri targetTree = sidecarTree != null ? sidecarTree : tree;
         String name = filename.replaceFirst("(?i)\\.(mp4|mkv)$", "") + ".json";
         Uri metadataUri;
-        if (tree != null) {
-            Uri directory = DocumentsContract.buildDocumentUriUsingTree(tree,
-                    DocumentsContract.getTreeDocumentId(tree));
+        if (targetTree != null) {
+            Uri directory = DocumentsContract.buildDocumentUriUsingTree(targetTree,
+                    DocumentsContract.getTreeDocumentId(targetTree));
             metadataUri = DocumentsContract.createDocument(resolver, directory,
                     "application/json", name);
         } else {
@@ -230,7 +224,7 @@ final class RecordingOutput {
             }
             stream.write(json.getBytes(StandardCharsets.UTF_8));
         }
-        if (tree == null) {
+        if (targetTree == null) {
             ContentValues values = new ContentValues();
             values.put(MediaStore.MediaColumns.IS_PENDING, 0);
             if (resolver.update(metadataUri, values, null, null) != 1) {
@@ -239,12 +233,13 @@ final class RecordingOutput {
         }
     }
 
-    void writeGyroCsv(String csv) throws IOException {
+    void writeGyroCsv(String csv, Uri sidecarTree) throws IOException {
+        Uri targetTree = sidecarTree != null ? sidecarTree : tree;
         String name = filename.replaceFirst("(?i)\\.(mp4|mkv)$", "") + ".gcsv";
         Uri gyroUri;
-        if (tree != null) {
-            Uri directory = DocumentsContract.buildDocumentUriUsingTree(tree,
-                    DocumentsContract.getTreeDocumentId(tree));
+        if (targetTree != null) {
+            Uri directory = DocumentsContract.buildDocumentUriUsingTree(targetTree,
+                    DocumentsContract.getTreeDocumentId(targetTree));
             gyroUri = DocumentsContract.createDocument(resolver, directory,
                     "application/octet-stream", name);
         } else {
@@ -267,7 +262,7 @@ final class RecordingOutput {
             }
             stream.write(csv.getBytes(StandardCharsets.UTF_8));
         }
-        if (tree == null) {
+        if (targetTree == null) {
             ContentValues values = new ContentValues();
             values.put(MediaStore.MediaColumns.IS_PENDING, 0);
             if (resolver.update(gyroUri, values, null, null) != 1) {
@@ -276,29 +271,11 @@ final class RecordingOutput {
         }
     }
 
-    /**
-    /** Append gyrf to the MP4 already written to the uri; no second copy. */
+    /** Kept as a no-op: gyrf samples are written into the same fd while recording. */
     boolean injectTelemetry(int width, int height, float fps, long durationUs,
                             int imuRateHz, String orientation,
                             List<GyroflowProto.ImuSample> samples, long firstImuTimeUs)
             throws Exception {
-        if (tree != null) {
-            return false;
-        }
-        if (!(rawSink instanceof StreamingMuxSink)) {
-            return false;
-        }
-        StreamingMuxSink sink = (StreamingMuxSink) rawSink;
-        try {
-            Mp4TelemetryInjector.appendGyrf(sink, width, height, fps,
-                    durationUs, imuRateHz, orientation, samples, firstImuTimeUs);
-            MediaScannerConnection.scanFile(context,
-                    new String[]{outputFile.getAbsolutePath()},
-                    new String[]{"video/mp4"}, null);
-            return true;
-        } catch (Exception e) {
-            sink.discard();
-            return false;
-        }
+        return false;
     }
 }

@@ -31,6 +31,10 @@ final class GyroflowInjector {
 
     static native String openDirectMuxError(String output, int width, int height, byte[] csd);
 
+    /** Open on the final file's fd; one continuous write, no staging copy. */
+    static native String openStreamMuxFdError(int fd, int width, int height,
+            byte[] videoCsd, byte[] audioCsd, boolean fragmented, long frameDurUs);
+
     static native long lastHandle();
 
     static native boolean inject(String telemetryDir, String video, String output);

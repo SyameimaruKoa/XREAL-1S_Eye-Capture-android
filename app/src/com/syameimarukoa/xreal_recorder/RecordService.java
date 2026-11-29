@@ -93,13 +93,14 @@ public final class RecordService extends Service {
     private String outputLabel;
     private boolean diagnostics;
     private int videoRoute;
-    private int saveMode = SAVE_MODE_FMP4;
+    private int saveMode = SAVE_MODE_DIRECT;
     private static volatile long recordingStartedMs;
     private static volatile String thermalSummary = "";
     private static volatile GlassesImuClient telemetryImuClient;
     private int gyrfSampleCount;
     private int gyrfFrameNumber;
     private double firstImuTimeUs;
+    private volatile int activeFps = 30;
     private static volatile String videoLinkMessage = "";
     private static volatile int videoReconnectCount;
     private volatile VideoSource activeVideoSource;
@@ -239,11 +240,11 @@ public final class RecordService extends Service {
             int mode = intent.getIntExtra(EXTRA_SAVE_MODE, -1);
             if (mode < 0) {
                 mode = getSharedPreferences("recording_options", MODE_PRIVATE)
-                        .getInt(PREF_SAVE_MODE, SAVE_MODE_FMP4);
+                        .getInt(PREF_SAVE_MODE, SAVE_MODE_DIRECT);
             }
             saveMode = (mode == SAVE_MODE_RAW || mode == SAVE_MODE_RAW_ONLY
                     || mode == SAVE_MODE_FMP4 || mode == SAVE_MODE_DIRECT)
-                    ? mode : SAVE_MODE_FMP4;
+                    ? mode : SAVE_MODE_DIRECT;
             try {
                 if (Build.VERSION.SDK_INT >= 29) {
                     // Replay mode has no USB device, so connectedDevice type would be
@@ -311,8 +312,7 @@ public final class RecordService extends Service {
     private void runRecording() {
         final boolean rawMode = saveMode == SAVE_MODE_RAW || saveMode == SAVE_MODE_RAW_ONLY;
         final boolean rawOnly = saveMode == SAVE_MODE_RAW_ONLY;
-        final boolean fmp4Mode = saveMode == SAVE_MODE_FMP4
-                || saveMode == SAVE_MODE_DIRECT;
+        final boolean fmp4Mode = saveMode == SAVE_MODE_FMP4;
         VideoSource videoSource = null;
 
         try {
@@ -435,6 +435,41 @@ public final class RecordService extends Service {
                         videoBytes = stats.bytes;
                         firstVideoNs = stats.firstNs;
                         lastVideoNs = stats.lastNs;
+                        // One gyrf sample per video frame, carrying that frame's
+                        // fresh IMU readings. The telemetry thread no longer
+                        // writes gyrf at a fixed 3 s cadence.
+                        if (!rawMode && session.muxer instanceof StreamingMuxSink
+                                && session.imu != null) {
+                            try {
+                                List<GyroflowProto.ImuSample> all = session.imu.getSamples();
+                                if (all.size() > gyrfSampleCount) {
+                                    List<GyroflowProto.ImuSample> fresh =
+                                            all.subList(gyrfSampleCount, all.size());
+                                    if (firstImuTimeUs == 0) {
+                                        firstImuTimeUs = fresh.get(0).timeUs;
+                                    }
+                                    List<GyroflowProto.ImuSample> shifted =
+                                            new ArrayList<>(fresh.size());
+                                    for (GyroflowProto.ImuSample s : fresh) {
+                                        shifted.add(s.shifted(firstImuTimeUs));
+                                    }
+                                    double gyrfStartUs = shifted.get(0).timeUs;
+                                    double gyrfEndUs =
+                                            shifted.get(shifted.size() - 1).timeUs;
+                                    byte[] frame = GyroflowProto.frame(++gyrfFrameNumber,
+                                            gyrfStartUs, gyrfEndUs, shifted,
+                                            finalVideo.getWidth(), finalVideo.getHeight());
+                                    byte[] header = gyrfFrameNumber == 1
+                                            ? GyroflowProto.header(finalVideo.getWidth(),
+                                                    finalVideo.getHeight(), activeFps, 0L, 1000, "xYz")
+                                            : null;
+                                    ((StreamingMuxSink) session.muxer).writeGyrf(
+                                            GyroflowProto.main(header, frame), ptsUs);
+                                    gyrfSampleCount = all.size();
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
                     } catch (Exception e) {
                         throw new UvcSource.RawWriteException(e);
                     }
@@ -609,8 +644,7 @@ public final class RecordService extends Service {
         File adtsFile = null;
         File gyroFile = null;
         Uri gyroUri = null;
-        if (rawMode || diagnostics || saveMode == SAVE_MODE_FMP4
-                || saveMode == SAVE_MODE_DIRECT) {
+        if (rawMode) {
             hevcFile = new File(dir, "xreal_" + ts + rawExt);
         }
         if (rawOnly) {
@@ -628,7 +662,7 @@ public final class RecordService extends Service {
         if (diagnostics) {
             wavFile = new File(dir, "xreal_" + ts + ".wav");
         }
-        if (rawMode || saveMode == SAVE_MODE_FMP4 || saveMode == SAVE_MODE_DIRECT) {
+        if (rawMode) {
             adtsFile = new File(dir, "xreal_" + ts + audioExt);
         }
         if (gyroUri == null || rawOnly) {
@@ -642,13 +676,20 @@ public final class RecordService extends Service {
                 rawOnly ? outputTree : null, captureTimeMs);
         RecordingMuxer muxer = null;
         String mp4Name;
+        int streamFps = videoSource.getFrameRate();
+        if (streamFps <= 0) {
+            streamFps = 30;
+        }
+        final int fps = streamFps;
+        activeFps = fps;
+        final long frameDurUs = 1_000_000L / fps;
         if (!rawMode) {
             mp4Name = output.getFilename();
-            // Raw HEVC/AAC are staged; FFmpeg writes the final fragmented MP4
-            // with gyrf at stop time. media3's muxer is no longer needed.
+            // One continuous write into the final MediaStore fd. No staging
+            // copy and no stop-time remux for direct/fMP4 modes.
             muxer = (saveMode == SAVE_MODE_DIRECT)
-                    ? output.openDirectMuxer()
-                    : (fmp4Mode ? output.openFragmentedMuxer() : output.openMuxer());
+                    ? output.openDirectMuxer(frameDurUs)
+                    : (fmp4Mode ? output.openFragmentedMuxer(frameDurUs) : output.openMuxer());
         } else {
             // Use the published name so the converted file can be copied to
             // the MediaStore entry created by RecordingOutput.create().
@@ -668,7 +709,7 @@ public final class RecordService extends Service {
         }
         if (muxer instanceof StreamingMuxerSink || muxer instanceof StreamingMuxSink) {
             byte[] header = GyroflowProto.header(videoSource.getWidth(),
-                    videoSource.getHeight(), 60f, 0L, 1000, "xYz");
+                    videoSource.getHeight(), fps, 0L, 1000, "xYz");
             if (muxer instanceof StreamingMuxSink) {
                 ((StreamingMuxSink) muxer).setGyrfHeader(header);
             } else {
@@ -817,7 +858,9 @@ public final class RecordService extends Service {
                                     }
                                 }
                             }
-                            if (!rawMode && !rawOnly && finalOutput != null
+                            // Disabled: direct/fMP4 write straight to the final
+                            // fd. Stop-time remux would be a forbidden second write.
+                            if (false && !rawMode && !rawOnly && finalOutput != null
                                     && finalImu != null && finalImu.getSampleCount() > 0
                                     && (saveMode == SAVE_MODE_FMP4
                                         || saveMode == SAVE_MODE_DIRECT)) {
@@ -865,7 +908,7 @@ public final class RecordService extends Service {
                                 if (finalImu != null) {
                                     cameraInfo.put("imu", new JSONObject(finalImu.getSummary()));
                                 }
-                                finalOutput.writeMetadata(cameraInfo.toString(2));
+                                finalOutput.writeMetadata(cameraInfo.toString(2), outputTree);
                                 if (finalImu != null && finalImu.getSampleCount() > 0) {
                                     // media3 fMP4 has no gyrf track; inject it
                                     // into the moov at stop time (moof/video data
@@ -876,7 +919,9 @@ public final class RecordService extends Service {
                                     // FFmpeg muxes audio, video and gyrf into
                                     // one fragmented MP4 at stop time.
                                     boolean embedded = false;
-                                    if (!rawMode) {
+                                    // Disabled: gyrf is inside the streamed MP4; no
+                                    // stop-time binary append is permitted.
+                                    if (false && !rawMode) {
                                         try {
                                             List<GyroflowProto.ImuSample> imuSamples =
                                                     finalImu.getSamples();
@@ -920,7 +965,7 @@ public final class RecordService extends Service {
                                     // the gyrf track in the MP4 remains canonical.
                                     try {
                                         finalOutput.writeGyroCsv(finalImu.formatCsv(
-                                                finalMp4Name, captureTimeMs));
+                                                finalMp4Name, captureTimeMs), outputTree);
                                     } catch (Throwable t) {
                                         Log.e(TAG, "gcsv write failed", t);
                                     }
@@ -1162,7 +1207,9 @@ public final class RecordService extends Service {
                 SessionRegistry.State gyrfState = sessions.current();
                 Session gyrfSession = gyrfState.active && gyrfState.session instanceof Session
                         ? (Session) gyrfState.session : null;
-                if (recording && imu != null && gyrfSession != null
+                // Disabled: gyrf is now written once per video frame in
+                // onAccessUnit(). Kept for reference as a development hook.
+                if (false && recording && imu != null && gyrfSession != null
                         && gyrfSession.muxer instanceof StreamingMuxSink) {
                     try {
                         List<GyroflowProto.ImuSample> all = imu.getSamples();

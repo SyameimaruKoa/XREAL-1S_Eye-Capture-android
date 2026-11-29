@@ -566,5 +566,22 @@ final class TcpSource implements VideoSource {
     @Override public int getAccessUnits() { return accessUnits; }
     @Override public int getWidth() { return width; }
     @Override public int getHeight() { return height; }
-    @Override public int getFrameRate() { return 30; }
+    @Override public int getFrameRate() {
+        String mode = context.getSharedPreferences("recording_options", Context.MODE_PRIVATE)
+                .getString("confirmed_live_mode", "1600 1200 60");
+        if (mode != null) {
+            String[] parts = mode.trim().split("\\s+");
+            if (parts.length >= 3) {
+                try {
+                    int fps = Integer.parseInt(parts[2]);
+                    if (fps > 0 && fps <= 120) {
+                        return fps;
+                    }
+                } catch (NumberFormatException ignored) {
+                    // Fall back to the legacy rate below.
+                }
+            }
+        }
+        return 30;
+    }
 }

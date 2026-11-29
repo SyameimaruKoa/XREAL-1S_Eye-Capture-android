@@ -98,10 +98,10 @@ public class MainActivity extends Activity {
     private MaterialButton saveModeButton;
     private int selectedSaveMode;
     private static final String[] SAVE_MODES = {
-            "fMP4（1回書込み・保全）",
+            "MP4直接保存（デフォルト・1回書込み）",
             "生保存→停止時にMP4変換",
-            "生データのみ（無変換）",
-            "MP4直接保存（後処理無し）"
+            "生データのみ（究極の安全策）",
+            "fMP4（1回書込み・保全）"
     };
     private TextView destinationView;
     private TextView telemetryView;
@@ -516,10 +516,11 @@ public class MainActivity extends Activity {
         });
         addRow(outputCard, resetFolderButton, dp(8));
 
-        int savedMode = preferences.getInt(RecordService.PREF_SAVE_MODE, RecordService.SAVE_MODE_FMP4);
+        int savedMode = preferences.getInt(RecordService.PREF_SAVE_MODE,
+                RecordService.SAVE_MODE_DIRECT);
         selectedSaveMode = savedMode == RecordService.SAVE_MODE_RAW ? 1
                 : savedMode == RecordService.SAVE_MODE_RAW_ONLY ? 2
-                : savedMode == RecordService.SAVE_MODE_DIRECT ? 3
+                : savedMode == RecordService.SAVE_MODE_FMP4 ? 3
                 : 0;
         saveModeButton = button("保存モード: " + SAVE_MODES[selectedSaveMode], false, view -> {
             if (RecordService.isRecordingOrStarting()) {
@@ -530,9 +531,9 @@ public class MainActivity extends Activity {
                     .setTitle("保存モード")
                     .setSingleChoiceItems(SAVE_MODES, selectedSaveMode, (choice, index) -> {
                         selectedSaveMode = index;
-                        int modeConst = index == 1 ? RecordService.SAVE_MODE_RAW
+                        int modeConst = index == 0 ? RecordService.SAVE_MODE_DIRECT
+                                : index == 1 ? RecordService.SAVE_MODE_RAW
                                 : index == 2 ? RecordService.SAVE_MODE_RAW_ONLY
-                                : index == 3 ? RecordService.SAVE_MODE_DIRECT
                                 : RecordService.SAVE_MODE_FMP4;
                         preferences.edit().putInt(RecordService.PREF_SAVE_MODE, modeConst).commit();
                         saveModeButton.setText("保存モード: " + SAVE_MODES[index]);
@@ -899,7 +900,7 @@ public class MainActivity extends Activity {
                 .putExtra(RecordService.EXTRA_OUTPUT_TREE, outputTree)
                 .putExtra(RecordService.EXTRA_OUTPUT_LABEL, outputLabel)
                 .putExtra(RecordService.EXTRA_DIAGNOSTICS, diagnosticsCheck.isChecked())
-                .putExtra(RecordService.EXTRA_SAVE_MODE, RecordService.SAVE_MODE_FMP4);
+                .putExtra(RecordService.EXTRA_SAVE_MODE, RecordService.SAVE_MODE_DIRECT);
         RecordService.setStartPending(true);
         startForegroundService(intent);
         setStatus("リプレイ録画を開始しています...");
@@ -919,9 +920,9 @@ public class MainActivity extends Activity {
                 .putExtra(RecordService.EXTRA_DIAGNOSTICS, diagnosticsCheck.isChecked())
                 .putExtra(RecordService.EXTRA_VIDEO_ROUTE, route)
                 .putExtra(RecordService.EXTRA_SAVE_MODE,
-                        selectedSaveMode == 1 ? RecordService.SAVE_MODE_RAW
+                        selectedSaveMode == 0 ? RecordService.SAVE_MODE_DIRECT
+                        : selectedSaveMode == 1 ? RecordService.SAVE_MODE_RAW
                         : selectedSaveMode == 2 ? RecordService.SAVE_MODE_RAW_ONLY
-                        : selectedSaveMode == 3 ? RecordService.SAVE_MODE_DIRECT
                         : RecordService.SAVE_MODE_FMP4);
         preferences.edit().putInt("video_route", route).apply();
         RecordService.setStartPending(true);
