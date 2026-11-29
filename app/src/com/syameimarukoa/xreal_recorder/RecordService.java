@@ -92,7 +92,7 @@ public final class RecordService extends Service {
     private String outputLabel;
     private boolean diagnostics;
     private int videoRoute;
-    private int saveMode = SAVE_MODE_RAW;
+    private int saveMode = SAVE_MODE_FMP4;
     private static volatile long recordingStartedMs;
     private static volatile String thermalSummary = "";
     private static volatile GlassesImuClient telemetryImuClient;
@@ -238,10 +238,10 @@ public final class RecordService extends Service {
             int mode = intent.getIntExtra(EXTRA_SAVE_MODE, -1);
             if (mode < 0) {
                 mode = getSharedPreferences("recording_options", MODE_PRIVATE)
-                        .getInt(PREF_SAVE_MODE, SAVE_MODE_RAW);
+                        .getInt(PREF_SAVE_MODE, SAVE_MODE_FMP4);
             }
             saveMode = (mode == SAVE_MODE_RAW || mode == SAVE_MODE_RAW_ONLY
-                    || mode == SAVE_MODE_FMP4) ? mode : SAVE_MODE_RAW;
+                    || mode == SAVE_MODE_FMP4) ? mode : SAVE_MODE_FMP4;
             try {
                 if (Build.VERSION.SDK_INT >= 29) {
                     // Replay mode has no USB device, so connectedDevice type would be

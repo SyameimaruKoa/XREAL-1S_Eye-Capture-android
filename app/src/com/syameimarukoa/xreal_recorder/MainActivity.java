@@ -467,7 +467,7 @@ public class MainActivity extends Activity {
         });
         addRow(outputCard, resetFolderButton, dp(8));
 
-        int savedMode = preferences.getInt(RecordService.PREF_SAVE_MODE, RecordService.SAVE_MODE_RAW);
+        int savedMode = preferences.getInt(RecordService.PREF_SAVE_MODE, RecordService.SAVE_MODE_FMP4);
         selectedSaveMode = savedMode == RecordService.SAVE_MODE_RAW ? 1
                 : savedMode == RecordService.SAVE_MODE_RAW_ONLY ? 2
                 : 0;
