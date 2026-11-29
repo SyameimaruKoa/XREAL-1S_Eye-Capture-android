@@ -2941,3 +2941,8 @@
   - RAW_ONLY: 1600p60(hevc 8.7MB) / 720p30(3.6MB) / 1600p30(3.0MB) / UVC(738KB)、すべて Android/data に hevc4 + aac4 + gcsv の3ファイル。
   - 生データのみ: 4 画質すべて Android/data に 3 ファイル保存を確認。
 - ★v2.5 として公開する。
+
+## ★4モード目「MP4直接保存」を追加（2026-11-29 14:2x〜）
+- ユーザー指摘で「直接MP4 / fMP4 / 後処理MP4 / RAW」の4つが必要だったことを失念していたと判明。`: SAVE_MODE_DIRECT = 3` を追加し、UI の保存モードに「MP4直接保存（後処理無し）」を追加（commit `85502a1`）。
+- native `build_mux()` に `fragmented` 引数を追加し、`openDirectMuxError()` を新設。直接MP4 は `movflags=-frag_keyframe` で non-fragmented にする（commit `b78e086`）。
+- 4モードの選択肢を UI で確認済み。実機で直接MP4 の動作確認中。
