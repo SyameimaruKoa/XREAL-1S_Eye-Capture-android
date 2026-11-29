@@ -381,7 +381,7 @@ public final class RecordService extends Service {
                     }
                     csdState[0] = true;
                     FileOutputStream hevc = session.hevcOut;
-                    if (rawMode && hevc != null && csd != null) {
+                    if (hevc != null && csd != null) {
                         try {
                             hevc.write(csd);
                             hevc.flush();
