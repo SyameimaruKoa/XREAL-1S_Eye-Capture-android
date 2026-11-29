@@ -213,7 +213,13 @@ fn mux_with_ffmpeg_next(
             }
             let ret = ffi::avcodec_parameters_copy((*new_stream).codecpar, *src_par);
             if ret < 0 { return Err(ffmpeg_next::Error::from(ret)); }
-            (*(*new_stream).codecpar).codec_tag = 0;
+            // Keep the source video tag (hvc1) so Android players still find
+            // VPS/SPS/PPS in the sample entry. Data/audio tags stay auto.
+            if *medium == media::Type::Video {
+                (*(*new_stream).codecpar).codec_tag = (*(*src_par)).codec_tag;
+            } else {
+                (*(*new_stream).codecpar).codec_tag = 0;
+            }
             (*new_stream).time_base = *src_tb;
             (*new_stream).id = (*octx_ptr).nb_streams as i32 - 1;
             (*new_stream).index as usize
