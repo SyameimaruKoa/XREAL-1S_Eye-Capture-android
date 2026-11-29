@@ -3005,3 +3005,9 @@ commit `9034cd0` の APK で全通り確認。いずれも hevc + aac + gyrf の
   - `hvc1` + faststart に変更し、box は `ftyp → moov → free → mdat`、codec_tag `hvc1` を確認。Samsung プレーヤーで映像再生はできた。
   - StreamingMux に `aac_adtstoasc` を入れる試みは失敗（writeAudio failed → 音声トラック消滅）。demuxer 経由の ADTS 読み出しが必要。
 - 未解決。v2.6.1 が公開済みの最新版。作業は main `68d792c` まであるが、音声トラックが消えるため公開していない。
+
+## ★streaming AAC が無音になる問題の途中経過（2026-11-29 21:4x〜21:5x JST）
+- Java 側が JNI に渡す最初の AAC フレームは `01 40 22 80 ...` (342 bytes)。RAW sidecar の最初のフレームは `01 40 42 80 ...` (341 bytes)。同じ MediaCodec 出力でも保存経路で異なる。
+- `aac_adtstoasc` を streaming に適用すると音声トラックが消える。`setAudioCsd()` で profile=LC / extradata=2bytes を設定しても音量は -53.5dB のまま。
+- 標準MP4（RAW 後処理）だけ -2.1dB で正常。JNI streaming 経由の AAC が無音になる原因は未特定。
+- 作業 main `f579fa5`、git CLEAN。v2.6.1 が公開済みの最新版。修正は未公開。
