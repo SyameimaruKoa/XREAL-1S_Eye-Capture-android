@@ -34,6 +34,7 @@ final class RecordingOutput {
     private final Uri tree;
     private final File outputFile;
     private RecordingMuxer rawSink;
+    private ParcelFileDescriptor rawPfd;
     private boolean completed;
 
     private RecordingOutput(Context context, ContentResolver resolver, Uri uri,
@@ -168,6 +169,22 @@ final class RecordingOutput {
         int fd = pfd.detachFd();
         rawSink = new StreamingMuxSink(fd, direct, frameDurUs);
         return rawSink;
+    }
+
+    /** Path to the final MediaStore fd, for the RAW->MP4 converter. */
+    String openRawOutputPath() throws IOException {
+        rawPfd = resolver.openFileDescriptor(uri, "rw");
+        if (rawPfd == null) {
+            throw new IOException("Could not open the final MP4 fd");
+        }
+        return "/proc/self/fd/" + rawPfd.getFileDescriptor();
+    }
+
+    void closeRawOutput() throws IOException {
+        if (rawPfd != null) {
+            rawPfd.close();
+            rawPfd = null;
+        }
     }
 
     synchronized void complete() throws IOException {

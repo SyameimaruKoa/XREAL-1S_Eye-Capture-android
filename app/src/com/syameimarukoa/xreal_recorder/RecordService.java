@@ -831,7 +831,9 @@ public final class RecordService extends Service {
                                         long durationUs = imuSpanUs > 0
                                                 ? (long) imuSpanUs
                                                 : (spanNs > 0 ? spanNs / 1000L : 0L);
-                                        File out = new File(dir, finalMp4Name);
+                                        // Write straight into the final MediaStore fd:
+                                        // no Android/data staging copy at stop time.
+                                        File out = new File(finalOutput.openRawOutputPath());
                                         File hevcInput = hevcRaw;
                                         byte[] head = readHead(hevcRaw, 4 * 1024 * 1024);
                                         byte[] csdBytes = UvcSource.extractCsd(head);
@@ -857,7 +859,10 @@ public final class RecordService extends Service {
                                                 finalImu.getFirstTimestampNs() / 1000L,
                                                 out);
                                         Log.i(TAG, "raw convert result=" + err);
+                                        finalOutput.closeRawOutput();
+                                        finalOutput.complete();
                                     } catch (Throwable t) {
+                                        finalOutput.closeRawOutput();
                                         Log.e(TAG, "raw conversion failed", t);
                                     }
                                 }
