@@ -2990,3 +2990,9 @@ commit `9034cd0` の APK で全通り確認。いずれも hevc + aac + gyrf の
 
 - gyro2bb 側パッチも更新（detect 読み出し範囲を 10MB 超で 25MB に拡張）。
 - ★v2.6 として公開する。
+
+## ★DTS 非単調を修正し v2.6.1 公開（2026-11-29 20:2x〜20:3x JST）
+- ユーザー指摘で decode warning（non monotonically increasing dts）を修正。native `StreamingMux` に `last_dts[3]` を持たせ、各 stream の DTS を単調増加にした（commit `b4b9673`）。
+- 実機で direct / fMP4 / 標準MP4 の3モードで `ffmpeg -v error ... -f null -` が警告なし exit 0 を確認。
+- 音声は volumedetect で `max_volume: -2.1 dB` / `mean_volume: -55.2 dB` を確認。ユーザー判断で完全無音でなければ OK（グラス側の加工によるもの）。
+- ★v2.6.1 として公開する。
