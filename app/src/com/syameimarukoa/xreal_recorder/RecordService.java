@@ -242,7 +242,8 @@ public final class RecordService extends Service {
                         .getInt(PREF_SAVE_MODE, SAVE_MODE_FMP4);
             }
             saveMode = (mode == SAVE_MODE_RAW || mode == SAVE_MODE_RAW_ONLY
-                    || mode == SAVE_MODE_FMP4) ? mode : SAVE_MODE_FMP4;
+                    || mode == SAVE_MODE_FMP4 || mode == SAVE_MODE_DIRECT)
+                    ? mode : SAVE_MODE_FMP4;
             try {
                 if (Build.VERSION.SDK_INT >= 29) {
                     // Replay mode has no USB device, so connectedDevice type would be
