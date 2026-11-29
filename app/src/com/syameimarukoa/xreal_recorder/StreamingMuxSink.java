@@ -127,9 +127,7 @@ final class StreamingMuxSink implements RecordingMuxer {
 
     @Override
     synchronized public void writeGyrf(byte[] data, long ptsUs) {
-        if (failed || handle == 0) {
-            android.util.Log.w("XrealRec", "gyrf dropped failed=" + failed
-                    + " handle=" + handle + " hdr=" + (gyrfHeader != null));
+        if (failed || handle == 0 || closed) {
             return;
         }
         if (gyrfHeader != null && !gyrfHeaderWritten) {
@@ -167,6 +165,7 @@ final class StreamingMuxSink implements RecordingMuxer {
 
     @Override
     synchronized public void finish() {
+        closed = true;
     }
 
     void close() {

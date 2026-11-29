@@ -228,8 +228,11 @@ public class MainActivity extends Activity {
             if (dir == null || !dir.exists()) {
                 return;
             }
-            File[] files = dir.listFiles((d, name) -> name.toLowerCase().endsWith(".hevc")
-                    && name.startsWith("xreal_"));
+            File[] files = dir.listFiles((d, name) -> {
+                String lower = name.toLowerCase();
+                return lower.endsWith(".hevc") && name.startsWith("xreal_")
+                        && !lower.endsWith("_csd.hevc");
+            });
             if (files == null) {
                 return;
             }
