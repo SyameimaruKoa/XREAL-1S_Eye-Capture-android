@@ -3024,3 +3024,13 @@ commit `9034cd0` の APK で全通り確認。いずれも hevc + aac + gyrf の
   - `ffmpeg -af volumedetect` で `max_volume` が -10dB 以上
   - Samsung ビデオ / Google フォト / FX File Manager で再生
 - 現在 main `f0424a7`。v2.6.1 が公開済みの最新版。修正は未公開。
+
+## ★v2.6.2 検証完了（2026-11-29 22:4x〜23:1x JST）
+- 修正の要点: 全 MP4 モードで HEVC/AAC sidecar を書き、停止時に `mux_raw_files()` で `hvc1` + faststart の standard MP4 を生成（`f0424a7`, `bf8d328`, `8ad3a6c`）。HEVC CSD を全モードで sidecar に書く修正が決め手。
+- グラス接続障害の真因は端末の policy routing（169.254.2.1 が wlan0 経由になっていた）。`ip rule add to 169.254.2.1/32 lookup main pref 50` で復旧。グラス本体の故障ではなかった。
+- 実機検証結果（8秒撮影）:
+  - 直接MP4 / fMP4 / 標準MP4 / UVC: 全て `hevc/hvc1` + `aac/mp4a/LC` + `bin_data/gpmd`、box `ftyp → moov → free → mdat`、`max_volume -2.1〜-2.4 dB`、`ffmpeg -f null -` exit 0、`gyro2bb` が `Detected camera: XREAL 1S`。
+  - UVC は 2048x1512、音量 -2.1dB、gyro 検出 OK。
+  - RAW_ONLY: `.hevc4` + `.aac4` + `.gcsv` を `Android/data/.../Movies` に保存、DCIM 空。
+  - 標準プレーヤー: Samsung ビデオ（AAC デコーダ & AudioTrack started）、Google フォト（c2.qti.hevc.decoder RUNNING）、FX File Manager（AudioTrack 404480 frames）すべて再生 OK。
+- 公開前の状態: main `8ad3a6c`、CI 成功、git CLEAN（公開後に更新予定）。
