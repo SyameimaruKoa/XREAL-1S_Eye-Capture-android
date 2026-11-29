@@ -79,6 +79,7 @@ final class StreamingMuxSink implements RecordingMuxer {
                 return;
             }
             android.util.Log.i("XrealRec", "deferred open csd=" + csd.length);
+            android.util.Log.i("XrealRec", "open mux direct=" + direct);
             String err = direct
                     ? GyroflowInjector.openDirectMuxError(output.getAbsolutePath(),
                             pendingWidth, pendingHeight, csd)
