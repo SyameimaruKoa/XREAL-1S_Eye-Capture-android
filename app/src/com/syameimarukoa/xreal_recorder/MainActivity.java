@@ -47,7 +47,12 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileReader;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
@@ -222,6 +227,39 @@ public class MainActivity extends Activity {
     }
 
     /** Convert raw sidecars left by an interrupted mode-2 recording on next launch. */
+    private static List<GyroflowProto.ImuSample> readGcsvSamples(File file) throws IOException {
+        List<GyroflowProto.ImuSample> samples = new ArrayList<>();
+        if (file == null || !file.exists()) {
+            return samples;
+        }
+        BufferedReader reader = new BufferedReader(new FileReader(file));
+        try {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String[] p = line.split(",");
+                if (p.length < 7) {
+                    continue;
+                }
+                try {
+                    double t = Double.parseDouble(p[0].trim());
+                    samples.add(new GyroflowProto.ImuSample(
+                            t * 1000.0,
+                            Float.parseFloat(p[1].trim()),
+                            Float.parseFloat(p[2].trim()),
+                            Float.parseFloat(p[3].trim()),
+                            Float.parseFloat(p[4].trim()),
+                            Float.parseFloat(p[5].trim()),
+                            Float.parseFloat(p[6].trim())));
+                } catch (NumberFormatException ignored) {
+                    // Header and metadata lines are not motion samples.
+                }
+            }
+        } finally {
+            reader.close();
+        }
+        return samples;
+    }
+
     private void recoverPendingRawRecordings() {
         java.util.concurrent.Executors.newSingleThreadExecutor().execute(() -> {
             File dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES);
@@ -244,16 +282,23 @@ public class MainActivity extends Activity {
                     continue; // already converted and published
                 }
                 File aac = new File(dir, hevc.getName().replaceFirst("(?i)\\.hevc$", ".aac"));
+                File gcsv = new File(dir, hevc.getName().replaceFirst("(?i)\\.hevc$", ".gcsv"));
                 try {
-                    RawToMp4Converter.Result r = RawToMp4Converter.convert(
-                            hevc, aac.exists() ? aac : null, mp4, 1280, 720, 30);
+                    List<GyroflowProto.ImuSample> samples = readGcsvSamples(gcsv);
+                    long firstUs = samples.isEmpty() ? 0L : (long) samples.get(0).timeUs;
+                    long durationUs = samples.size() > 1
+                            ? (long) (samples.get(samples.size() - 1).timeUs - firstUs) : 0L;
+                    Mp4TelemetryInjector.convertRawToMp4(
+                            MainActivity.this, hevc, aac.exists() ? aac : null,
+                            1280, 720, 30, durationUs, 1000, "xYz", samples, firstUs, mp4);
                     if (hevc.delete()) {
                         recovered++;
                     }
                     if (aac.exists()) {
                         aac.delete();
                     }
-                    Log.i("XrealRecover", "recovered " + mp4.getName() + " au=" + r.auCount);
+                    Log.i("XrealRecover", "recovered " + mp4.getName()
+                            + " imu=" + samples.size());
                 } catch (Throwable t) {
                     // Catch Error too: a malformed large sidecar must not kill the
                     // recovery thread and leave later files unprocessed.
