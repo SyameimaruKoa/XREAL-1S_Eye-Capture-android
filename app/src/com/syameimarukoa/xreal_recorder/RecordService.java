@@ -609,7 +609,7 @@ public final class RecordService extends Service {
         File adtsFile = null;
         File gyroFile = null;
         Uri gyroUri = null;
-        if (rawMode || diagnostics) {
+        if (rawMode || (diagnostics && saveMode != SAVE_MODE_DIRECT)) {
             hevcFile = new File(dir, "xreal_" + ts + rawExt);
         }
         if (rawOnly) {
