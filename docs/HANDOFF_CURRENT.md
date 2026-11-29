@@ -2996,3 +2996,12 @@ commit `9034cd0` の APK で全通り確認。いずれも hevc + aac + gyrf の
 - 実機で direct / fMP4 / 標準MP4 の3モードで `ffmpeg -v error ... -f null -` が警告なし exit 0 を確認。
 - 音声は volumedetect で `max_volume: -2.1 dB` / `mean_volume: -55.2 dB` を確認。ユーザー判断で完全無音でなければ OK（グラス側の加工によるもの）。
 - ★v2.6.1 として公開する。
+
+## ★音声が標準プレーヤーで鳴らん問題の究明（2026-11-29 20:5x〜21:2x JST）
+- ユーザー報告: Samsung ビデオプレーヤーは映像再生できるが無音、Google フォト / FX は再生不可。VLC は正常。
+- 判明したこと:
+  - 標準MP4（RAW 後処理）は `max_volume: -2.1 dB` で音声あり。fMP4 / 直接MP4 は `-52.6 dB` / `-91.0 dB` で実質無音。
+  - 原因は JNI の streaming `writeAudio()` が AAC を ADTS のまま stream-copy しとること。標準MP4 の `mux_raw_files()` は ADTS を demuxer で読んで `aac_adtstoasc` を通すので正常。
+  - `hvc1` + faststart に変更し、box は `ftyp → moov → free → mdat`、codec_tag `hvc1` を確認。Samsung プレーヤーで映像再生はできた。
+  - StreamingMux に `aac_adtstoasc` を入れる試みは失敗（writeAudio failed → 音声トラック消滅）。demuxer 経由の ADTS 読み出しが必要。
+- 未解決。v2.6.1 が公開済みの最新版。作業は main `68d792c` まであるが、音声トラックが消えるため公開していない。
