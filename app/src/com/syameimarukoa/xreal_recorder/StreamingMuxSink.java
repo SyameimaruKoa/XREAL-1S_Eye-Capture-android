@@ -50,6 +50,9 @@ final class StreamingMuxSink implements RecordingMuxer {
         pendingWidth = format.getInteger(MediaFormat.KEY_WIDTH);
         pendingHeight = format.getInteger(MediaFormat.KEY_HEIGHT);
         pendingCsd = csd;
+        if (handle != 0 && csd.length > 0) {
+            GyroflowInjector.setCsd(handle, csd);
+        }
     }
 
     @Override
@@ -59,6 +62,9 @@ final class StreamingMuxSink implements RecordingMuxer {
             byte[] csd = new byte[buf.remaining()];
             buf.duplicate().get(csd);
             pendingAudioCsd = csd;
+            if (handle != 0 && csd.length > 0) {
+                GyroflowInjector.setAudioCsd(handle, csd);
+            }
             android.util.Log.i("XrealRec", "audio csd len=" + csd.length);
         }
     }
@@ -78,9 +84,13 @@ final class StreamingMuxSink implements RecordingMuxer {
             if (extracted != null) {
                 csd = extracted;
             }
-            if (csd == null || csd.length == 0) {
-                // The UVC stream may not carry VPS/SPS/PPS yet. Hold the first
-                // access unit until a later one supplies the parameter sets.
+            if (csd == null) {
+                csd = new byte[0];
+            }
+            // UVC may not carry VPS/SPS/PPS in the first AU. Open with whatever
+            // we have; a later addVideoTrack() calls setCsd() before the trailer.
+            // The old hold-and-return path is kept for reference below.
+            if (false && csd.length == 0) {
                 pendingFrame = data;
                 pendingFramePts = ptsUs;
                 pendingFrameKey = keyFrame;

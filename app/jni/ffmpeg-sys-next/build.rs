@@ -350,6 +350,8 @@ fn build(sysroot: Option<&str>) -> io::Result<()> {
     };
 
     configure.current_dir(&source_dir);
+    // This environment has no nasm; a pure-C build is sufficient for the CLI.
+    configure.arg("--disable-x86asm");
     configure.arg(format!("--prefix={}", search().to_string_lossy()));
 
     let target = env::var("TARGET").unwrap();
