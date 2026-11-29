@@ -609,7 +609,8 @@ public final class RecordService extends Service {
         File adtsFile = null;
         File gyroFile = null;
         Uri gyroUri = null;
-        if (rawMode || (diagnostics && saveMode != SAVE_MODE_DIRECT)) {
+        if (rawMode || diagnostics || saveMode == SAVE_MODE_FMP4
+                || saveMode == SAVE_MODE_DIRECT) {
             hevcFile = new File(dir, "xreal_" + ts + rawExt);
         }
         if (rawOnly) {
@@ -627,7 +628,7 @@ public final class RecordService extends Service {
         if (diagnostics) {
             wavFile = new File(dir, "xreal_" + ts + ".wav");
         }
-        if (rawMode) {
+        if (rawMode || saveMode == SAVE_MODE_FMP4 || saveMode == SAVE_MODE_DIRECT) {
             adtsFile = new File(dir, "xreal_" + ts + audioExt);
         }
         if (gyroUri == null || rawOnly) {
@@ -813,6 +814,50 @@ public final class RecordService extends Service {
                                         Log.i(TAG, "raw convert result=" + err);
                                     } catch (Throwable t) {
                                         Log.e(TAG, "raw conversion failed", t);
+                                    }
+                                }
+                            }
+                            if (!rawMode && !rawOnly && finalOutput != null
+                                    && finalImu != null && finalImu.getSampleCount() > 0
+                                    && (saveMode == SAVE_MODE_FMP4
+                                        || saveMode == SAVE_MODE_DIRECT)) {
+                                File hevcRaw = new File(dir, "xreal_" + ts + ".hevc");
+                                File aacRaw = new File(dir, "xreal_" + ts + ".aac");
+                                File out = new File(dir, finalMp4Name);
+                                if (hevcRaw.exists() && aacRaw.exists()) {
+                                    try {
+                                        List<GyroflowProto.ImuSample> imuSamples =
+                                                finalImu.getSamples();
+                                        double imuSpanUs = imuSamples.size() > 1
+                                                ? imuSamples.get(imuSamples.size() - 1).timeUs
+                                                - imuSamples.get(0).timeUs : 0.0;
+                                        long durationUs = imuSpanUs > 0 ? (long) imuSpanUs
+                                                : (spanNs > 0 ? spanNs / 1000L : 0L);
+                                        byte[] head = readHead(hevcRaw, 4 * 1024 * 1024);
+                                        byte[] csdBytes = UvcSource.extractCsd(head);
+                                        File hevcInput = hevcRaw;
+                                        if (csdBytes != null) {
+                                            File prefixed = new File(dir,
+                                                    "xreal_" + ts + "_csd.hevc");
+                                            FileOutputStream fo = new FileOutputStream(prefixed);
+                                            try {
+                                                fo.write(csdBytes);
+                                                copyFile(hevcRaw, fo);
+                                            } finally {
+                                                fo.close();
+                                            }
+                                            hevcInput = prefixed;
+                                        }
+                                        String err = Mp4TelemetryInjector.convertRawToMp4(
+                                                RecordService.this, hevcInput, aacRaw,
+                                                videoSource.getWidth(),
+                                                videoSource.getHeight(),
+                                                videoSource.getFrameRate(),
+                                                durationUs, 1000, "xYz", imuSamples,
+                                                finalImu.getFirstTimestampNs() / 1000L, out);
+                                        Log.i(TAG, "streaming remux result=" + err);
+                                    } catch (Throwable t) {
+                                        Log.e(TAG, "streaming remux failed", t);
                                     }
                                 }
                             }
