@@ -2946,3 +2946,10 @@
 - ユーザー指摘で「直接MP4 / fMP4 / 後処理MP4 / RAW」の4つが必要だったことを失念していたと判明。`: SAVE_MODE_DIRECT = 3` を追加し、UI の保存モードに「MP4直接保存（後処理無し）」を追加（commit `85502a1`）。
 - native `build_mux()` に `fragmented` 引数を追加し、`openDirectMuxError()` を新設。直接MP4 は `movflags=-frag_keyframe` で non-fragmented にする（commit `b78e086`）。
 - 4モードの選択肢を UI で確認済み。実機で直接MP4 の動作確認中。
+
+## ★4モード目「MP4直接保存」の検証試行（2026-11-29 15:3x〜16:1x JST）
+- 4モード目を追加し、UI で「MP4直接保存（後処理無し）」が選択できることを確認。prefs `save_mode=3`。
+- だが `deferred open` のログで `open mux direct=false` となり、non-fragmented で開けていない。prefs を消して UI から选び直しても `direct=false` のまま（原因未特定）。
+- native 側は `build_mux(..., false)` → `octx.write_header()`、`av_write_frame` に変更済み（commit `5145d2a` / `16a2f6a` / `9c41251`）。so も再ビルド済み。
+- 以前の APK で直接MP4を撮った文件时 moof が 503 個出ており、non-fragmented になっていない。
+- 端末はグラス未接続（「XREAL 1S が見つかりません」）で、これ以上の実機検証は不可。v2.5 は公開済みのまま、4モード目は未公開。
