@@ -198,6 +198,15 @@ public final class UvcSource implements VideoSource {
                     if (timeouts > 100) {
                         throw new IllegalStateException("bulkTransfer timed out repeatedly");
                     }
+                    // A freshly re-enumerated UVC endpoint can reject transfers
+                    // immediately. Without a short pause 100 failures happen in
+                    // tens of milliseconds and kill an otherwise usable stream.
+                    try {
+                        Thread.sleep(10);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
                     continue;
                 }
                 timeouts = 0;
