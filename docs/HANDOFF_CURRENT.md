@@ -3046,3 +3046,8 @@ commit `9034cd0` の APK で全通り確認。いずれも hevc + aac + gyrf の
 - 9: DCIM/100XREAL に保存確認。10: MediaStore 登録確認 (`_id=372873`)。
 - 12: 録画中に force-stop しても hevc(4.8MB)/aac(48KB)/gcsv の sidecar が残り、再起動時に「未変換の録画を復旧: 成功1 / 失敗0」で MP4 を復元。復元 MP4 は hevc/aac 正常、decode exit 0、-2.1 dB。復元 MP4 には gyrf トラックが無い（既知の制限）。
 - 公開版 v2.6.2 の APK で検証。main `d626884`、git CLEAN。
+
+## ★残り2件の修正と全16通り完了（2026-11-30 00:0x〜00:1x JST）
+- 復旧 MP4 に gyrf が入らん問題: `MainActivity.recoverPendingRawRecordings()` を `RawToMp4Converter`(Android MediaMuxer) から `Mp4TelemetryInjector.convertRawToMp4()`(muxRaw) に変更し、gcsv をパースして IMU サンプルを渡す（commit `758ba09`）。検証: 復元 MP4 に `bin_data/gpmd` nb_frames=108、`gyro2bb` が XREAL 1S を検出、decode exit 0、-2.1 dB。
+- UVC 標準MP4 が3回連続失敗した問題: `UvcSource` の bulkTransfer 即時失敗が 38ms で 100 回に達してスロットル無くスレッドを死なせていた。`Thread.sleep(10)` のバックオフを追加（commit `176e3bb`）。検証: UVC 標準MP4 を2回連続で撮影成功、405 映像フレーム / 326 AAC / 437 gyrf、-2.1 dB、decode 0、XREAL 1S 検出、box `ftyp → moov → free → mdat`。
+- これで 4モード×4画質 = 16通りすべて実機検証完了。
