@@ -186,7 +186,8 @@ final class RecordingOutput {
         if (rawPfd == null) {
             throw new IOException("Could not open the final MP4 fd");
         }
-        return rawPfd.getFileDescriptor();
+        // Native muxRawFd takes ownership of the detached fd.
+        return rawPfd.detachFd();
     }
 
     void closeRawOutput() throws IOException {
