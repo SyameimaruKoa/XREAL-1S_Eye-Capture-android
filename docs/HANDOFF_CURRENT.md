@@ -2968,3 +2968,12 @@
   - `StreamingMuxSink.finish()` で native mux を flush して moov を書く（commit `9034cd0`）
 - 実機 UVC / direct（commit `9034cd0`）で MP4 2,383,051B を生成。box `ftyp → free → mdat → moov`（non-fragmented）、hevc 2048x1512 + aac + bin_data、decode exit 0、gyro2bb `XREAL 1S` / 7,550 行。エラーログなし。
 - その後の画質変更で「本体の録画設定を確認できません」が出て 16 通り全検証には到達できなかった。v2.5 は公開済みのまま、4モード目は未公開。
+
+## ★4モード × 4画質 検証途中（2026-11-29 18:4x〜19:0x JST、commit `9034cd0`）
+- 修正後の APK で確認できたもの（いずれも 3 トラック + gyro2bb `XREAL 1S`）:
+  - direct（MP4直接保存）: 720p30 26,133,993B/3,026行、1600p30 878,639B/1,664行、1600p60 3,309,807B/1,929行、UVC 2,383,051B/7,550行。box `ftyp→free→mdat→moov`（non-fragmented）。
+  - fMP4: 720p30 12,451,300B/6,066行、1600p30 24,056,643B/4,228行、1600p60 23,973,352B/6,079行、UVC 1,177,979B/3,114行。
+  - 標準MP4（RAW後処理）: 720p30 11,958,430B/6,667行、1600p30 11,200,324B/6,864行、1600p60 24,024,701B/6,660行。**UVC は `mux: End of file (stage=6)` で変換失敗**。
+  - RAW_ONLY: 未検証。
+- `gyro2bb` の detect 読み出し範囲を 10MB 超で 25MB に拡張（host ツール側、パッチ更新）。
+- 標準 UVC の変換失敗を直す必要がある。v2.5 は公開済みのまま、新版は未公開。
