@@ -98,9 +98,15 @@ final class Mp4TelemetryInjector {
                         "frame_%06d.bin", i + 1)), payloads.get(i));
             }
             File aacInput = toAdts(context, aac);
-            return GyroflowInjector.muxRaw(hevc.getAbsolutePath(),
-                    aacInput.getAbsolutePath(), dir.getAbsolutePath(),
-                    output.getAbsolutePath());
+            try {
+                return GyroflowInjector.muxRaw(hevc.getAbsolutePath(),
+                        aacInput.getAbsolutePath(), dir.getAbsolutePath(),
+                        output.getAbsolutePath());
+            } finally {
+                if (aacInput != aac) {
+                    aacInput.delete();
+                }
+            }
         } finally {
             deleteRecursively(dir);
         }
