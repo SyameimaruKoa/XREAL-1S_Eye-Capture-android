@@ -3065,3 +3065,11 @@ commit `9034cd0` の APK で全通り確認。いずれも hevc + aac + gyrf の
 - 報告: アプリのバージョン表記が `2` のまま。`AndroidManifest.xml` は `versionCode=26` / `versionName="2"`。
 - 報告: キャッシュとデータが溜まる。撮影・保存処理には触らない前提で、一時ファイルの後始末だけを修正する。
 - 作業前: main `bc9d6cf`、git CLEAN、実機ロック済み。Android/data/.../Movies と cache は空。
+
+## ★映像再生不良の根本原因と俯瞰調査（2026-11-30 00:5x〜01:0x JST）
+- 報告: 新しく撮った `VID_20261130_004933.mp4` の映像がまともに再生されん。
+- 実測: format duration=27.53s、audio duration=27.46s、gyrf duration=27.53s に対し、video duration=0.017970s / nb_frames=1565。生 HEVC demuxer が 1 パケット 1 tick を振るせいで映像が 18ms に圧縮されとる。
+- 構造的原因: `mux_raw_files()` が 3 stream のタイムスタンプを別々の generation ルール（video=demuxer tick、audio=demuxer 1024 samples、metadata=Java us）で作っとった。1 つ直すと別のが壊れるのはこのせい。
+- 統合修正（未ビルド、ユーザーがビルド停止）: video/audio/metadata の 3  stream を単一の 1/1_000_000 timebase から再スタンプする。`lib.rs` の `mux_raw_files()` を編集済み。
+- 未確認の論点: `frame_dur_us[0]` (=1e6/fps) が実際の映像 fps と一致するか。gyrf が 30fps で作られとるのに映像が 60fps のケースでは video duration が 2 倍になる可能性。Java 側の fps の流れを調査中。
+- バージョン表示と `aac_adts_*` 一時ファイルの後始末は commit `add6a85` で修正済み（保存・撮影処理には未変更）。
