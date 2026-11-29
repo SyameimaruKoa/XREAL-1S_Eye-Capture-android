@@ -2959,3 +2959,12 @@
 - native を `write_header()` + `av_write_frame` に変更し、box 構造 `ftyp → free → mdat → moov`（non-fragmented / moof 無し）を確認。3トラック、gyro2bb `XREAL 1S` / 185,339 行で読める。
 - ただし停止時に `mux fail: writeGyrf failed` が 1回出る。さらに UVC で撮った後に「未変換の録画を復旧: 成功0 / 失敗4」が表示され、直接MP4 の停止処理が安定していない。
 - 4モード × 4画質の全16通りは未検証（direct の 720p30 / 1600p30 / 1600p60 は OK、UVC は停止時エラー）。v2.5 は公開済みのまま、4モード目は未公開。
+
+## ★直接MP4 モードの修正と部分検証（2026-11-29 18:2x〜18:3x JST）
+- 修正群:
+  - `SAVE_MODE_DIRECT` をバリデーションに追加（commit `a2dd3f2`）
+  - 停止後の gyrf 書き込みを無視、`_csd.hevc` を復旧対象外に（commit `37d2a5f`）
+  - direct では diagnostics HEVC sidecar を書かない（commit `da4dd0b`）
+  - `StreamingMuxSink.finish()` で native mux を flush して moov を書く（commit `9034cd0`）
+- 実機 UVC / direct（commit `9034cd0`）で MP4 2,383,051B を生成。box `ftyp → free → mdat → moov`（non-fragmented）、hevc 2048x1512 + aac + bin_data、decode exit 0、gyro2bb `XREAL 1S` / 7,550 行。エラーログなし。
+- その後の画質変更で「本体の録画設定を確認できません」が出て 16 通り全検証には到達できなかった。v2.5 は公開済みのまま、4モード目は未公開。
