@@ -9,7 +9,7 @@ XREAL 1S（XREAL Eye 搭載グラス）の映像・音声・IMU（ジャイロ�
 XREAL 1S から USB-C 経由で映像ストリーム・USB オーディオ・IMU データを取得し、Gyroflow 対応の `gyrf` トラックを含む MP4 ファイルとして保存します。
 
 - **2系統の映像入力**: USB Ethernet 経由の TCP ストリームと、USB Host API による UVC Bulk 転送（`2048×1512` HEVC）の両方に対応しています。
-- **クラッシュセーフな録画**: ネイティブライブラリ（`libgyroflow_inject.so`）を用いた Fragmented MP4（fMP4）の単一書込みにより、録画中にアプリが強制終了した場合でも直前までの映像・音声・ジャイロデータが破損せず残ります。
+- **クラッシュセーフな録画**: 録画中は生 HEVC・AAC・IMU を `Android/data` の sidecar へ書き出すため、アプリが強制終了しても生データは残ります。MP4 は停止時に sidecar から生成されます。
 - **Gyroflow 連携（`gyrf` トラック内蔵）**: 録画中の IMU データを MP4 内の `gyrf`（`bin_data`）トラックへ格納し、`gyro2bb` 等で `XREAL 1S` として認識・手ブレ補正できます。
 - **USB オーディオ & 波形表示**: XREAL の USB オーディオを優先選択して AAC（48 kHz / モノラル）で格納し、本体画面および外部ディスプレイ（`Presentation`）にリアルタイムで音声波形・録画ステータスを表示します。
 - **ヘッドレス制御**: `HeadlessReceiver`（`jp.xreal.recorder.DEV_CMD`）を通じた ADB からの録画制御に対応しています。
@@ -27,15 +27,16 @@ XREAL 1S から USB-C 経由で映像ストリーム・USB オーディオ・IMU
 
 ### 保存方式
 
-**デフォルトは fMP4（Fragmented MP4／後処理無しの直接 MP4）** です。録画中に映像・音声・`gyrf` を `DCIM/100XREAL` の MP4 へ直接書き込み、停止時に後処理なしで完成します。`moov` を先頭に置くため、撮影中にアプリが落ちても書き込み済みの部分は破損せず残ります。
+**デフォルトは fMP4** です。全ての MP4 モードで、録画中は生 HEVC・AAC を `Android/data` の sidecar に書き出し、停止時に `mux_raw_files()` で `hvc1` の standard MP4 を生成して `DCIM/100XREAL` と MediaStore に公開します。AAC は ADTS 変換を経るため、Android 標準プレーヤーでも音声が再生できます。`gyrf` は MP4 に埋め込まれ、Gyroflow が追加ツールなしで `XREAL 1S` として読み出せます。
 
-- **fMP4（Fragmented MP4／デフォルト）**: 後処理無しの直接 MP4。`gyrf` をフラグメントとして格納するため、ジャイロを Gyroflow で使うには PC での後処理が必要です（下記参照）。
-- **標準 MP4（RAW 後処理）**: 録画中は生ストリームを `Android/data` に保存し、停止時に standard MP4 へ変換して `DCIM/100XREAL` に公開します。`gyrf` が MP4 に埋め込まれ、Gyroflow が追加ツールなしで `XREAL 1S` として読み出せます。
+- **fMP4（デフォルト）**: 停止時に sidecar から MP4 を生成します。後処理は自動で行われ、利用者の操作は不要です。
+- **標準 MP4（RAW 後処理）**: 変換結果は fMP4 と同じ `hvc1` の standard MP4 です。
+- **直接 MP4**: 録画中にネイティブ muxer へ直接書き込みます。停止時に sidecar から作り直して標準プレーヤー互換の MP4 で上書きします。
 - **生データのみ**: `Android/data/.../Movies` に HEVC・AAC・GCSV を保存します。MP4 は作りません。
 
 ### fMP4 のジャイロを Gyroflow で使う
 
-fMP4 は `gyrf` を `moof/trun` フラグメントとして格納するため、標準の `gyro2bb`（`telemetry-parser`）はサンプルを読み出せません。PC で次の手順を実行してください。
+現在の fMP4 モードは停止時に standard MP4 へ変換されるため、標準の `gyro2bb` が `gyrf` を直接読み出せます。以前のフラグメント入り MP4 を読み込む場合のみ、PC で次の手順を実行してください。
 
 ```sh
 git clone https://github.com/AdrianEddy/telemetry-parser.git
@@ -48,7 +49,7 @@ cd bin/gyro2bb && cargo build --release
 
 出来た `.csv` を Gyroflow に「Motion data from another file」で読み込んでください。パッチは [`docs/patches/telemetry-parser-fragmented-gyrf.patch`](docs/patches/telemetry-parser-fragmented-gyrf.patch) に同梱し、v2.2 / v2.3 / v2.3.1 リリースアセットにも添付しています。フラグメントからのサンプル読み出し、1GB 超のファイルの検出範囲拡張、大容量 CSV の逐次書き出しを含みます。
 
-**標準 MP4（デフォルト）ならこの後処理は不要**で、Gyroflow が MP4 内の `gyrf` を直接読み出します。
+現在の保存モードではこの後処理は不要で、Gyroflow が MP4 内の `gyrf` を直接読み出します。
 
 ## 動作要件
 
