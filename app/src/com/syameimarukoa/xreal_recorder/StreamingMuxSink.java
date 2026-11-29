@@ -165,7 +165,7 @@ final class StreamingMuxSink implements RecordingMuxer {
 
     @Override
     synchronized public void finish() {
-        closed = true;
+        close();
     }
 
     void close() {
@@ -176,6 +176,8 @@ final class StreamingMuxSink implements RecordingMuxer {
             }
             closed = true;
             handle = 0;
+        } else {
+            closed = true;
         }
     }
 
