@@ -5,10 +5,11 @@ import android.media.MediaFormat;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 
-/** Writes video/audio straight into the final MP4 via the JNI muxer. */
+/** Writes video/audio straight into the final MP4 fd via the JNI muxer. */
 final class StreamingMuxSink implements RecordingMuxer {
-    private final File output;
+    private final int fd;
     private final boolean direct;
+    private final long frameDurUs;
     private long handle;
     private boolean failed;
     private boolean closed;
@@ -25,14 +26,12 @@ final class StreamingMuxSink implements RecordingMuxer {
     private boolean pendingFrameKey;
     private String error = "";
 
-    StreamingMuxSink(File output, boolean direct) {
-        android.util.Log.i("XrealRec", "mux output=" + output.getAbsolutePath());
-        this.output = output;
+    StreamingMuxSink(int fd, boolean direct, long frameDurUs) {
+        this.fd = fd;
         this.direct = direct;
-    }
-
-    File outputFile() {
-        return output;
+        this.frameDurUs = frameDurUs;
+        android.util.Log.i("XrealRec", "mux fd=" + fd + " direct=" + direct
+                + " frameDurUs=" + frameDurUs);
     }
 
     void setGyrfHeader(byte[] header) {
@@ -51,6 +50,9 @@ final class StreamingMuxSink implements RecordingMuxer {
         pendingWidth = format.getInteger(MediaFormat.KEY_WIDTH);
         pendingHeight = format.getInteger(MediaFormat.KEY_HEIGHT);
         pendingCsd = csd;
+        if (handle != 0 && csd.length > 0) {
+            GyroflowInjector.setCsd(handle, csd);
+        }
     }
 
     @Override
@@ -60,6 +62,9 @@ final class StreamingMuxSink implements RecordingMuxer {
             byte[] csd = new byte[buf.remaining()];
             buf.duplicate().get(csd);
             pendingAudioCsd = csd;
+            if (handle != 0 && csd.length > 0) {
+                GyroflowInjector.setAudioCsd(handle, csd);
+            }
             android.util.Log.i("XrealRec", "audio csd len=" + csd.length);
         }
     }
@@ -79,32 +84,31 @@ final class StreamingMuxSink implements RecordingMuxer {
             if (extracted != null) {
                 csd = extracted;
             }
-            if (csd == null || csd.length == 0) {
-                // The UVC stream may not carry VPS/SPS/PPS yet. Hold the first
-                // access unit until a later one supplies the parameter sets.
+            if (csd == null) {
+                csd = new byte[0];
+            }
+            // UVC may not carry VPS/SPS/PPS in the first AU. Open with whatever
+            // we have; a later addVideoTrack() calls setCsd() before the trailer.
+            // The old hold-and-return path is kept for reference below.
+            if (false && csd.length == 0) {
                 pendingFrame = data;
                 pendingFramePts = ptsUs;
                 pendingFrameKey = keyFrame;
                 return;
             }
             android.util.Log.i("XrealRec", "deferred open csd=" + csd.length);
-            android.util.Log.i("XrealRec", "open mux direct=" + direct);
-            String err = direct
-                    ? GyroflowInjector.openDirectMuxError(output.getAbsolutePath(),
-                            pendingWidth, pendingHeight, csd)
-                    : GyroflowInjector.openMuxError(output.getAbsolutePath(),
-                            pendingWidth, pendingHeight, csd);
+            android.util.Log.i("XrealRec", "open mux fd=" + fd + " direct=" + direct);
+            byte[] audioCsd = pendingAudioCsd != null ? pendingAudioCsd : new byte[0];
+            String err = GyroflowInjector.openStreamMuxFdError(fd,
+                    pendingWidth, pendingHeight, csd, audioCsd, !direct, frameDurUs);
             if (err != null) {
-                fail("openMux failed: " + err);
+                fail("openMux fd failed: " + err);
                 return;
             }
             handle = GyroflowInjector.lastHandle();
             if (handle == 0) {
                 fail("openMux returned no handle");
                 return;
-            }
-            if (pendingAudioCsd != null) {
-                GyroflowInjector.setAudioCsd(handle, pendingAudioCsd);
             }
             if (pendingFrame != null) {
                 byte[] held = pendingFrame;
@@ -207,7 +211,6 @@ final class StreamingMuxSink implements RecordingMuxer {
             closed = true;
             handle = 0;
         }
-        output.delete();
     }
 
     private void fail(String message) {

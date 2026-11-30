@@ -79,9 +79,12 @@ jobs:
                      'GlassesRecoveryPlan','GlassesStartupPlan','GyroCsvFormatter','GyroflowProto',
                      'ImuReportParser','SessionRegistry','SessionStats','TcpDriftGate',
                      'TcpReadProgress','TcpTimestampRecovery','UsbMicrophoneSelector',
-                     'VideoProgressWatchdog','VideoWriter')
+                     'VideoProgressWatchdog','VideoWriter',
+                     'StreamingGyroflowMuxer','StreamingMuxerSink',
+                     'RecordingMuxer','GlassesImuClient')
           $src = $names | ForEach-Object { "app\src\com\syameimarukoa\xreal_recorder\$_.java" }
-          $tests = Get-ChildItem tests\*Test.java | ForEach-Object { $_.FullName }
+          # *Gen.java are generator sources; compile them too, but only run *Test.java.
+          $tests = Get-ChildItem tests\*.java | ForEach-Object { $_.FullName }
           & javac -cp $androidJar -d $out ($src + $tests)
           if ($LASTEXITCODE -ne 0) { throw "test compilation failed" }
           foreach ($file in Get-ChildItem tests\*Test.java) {

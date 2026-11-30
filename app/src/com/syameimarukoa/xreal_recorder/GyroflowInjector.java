@@ -31,10 +31,17 @@ final class GyroflowInjector {
 
     static native String openDirectMuxError(String output, int width, int height, byte[] csd);
 
+    /** Open on the final file's fd; one continuous write, no staging copy. */
+    static native String openStreamMuxFdError(int fd, int width, int height,
+            byte[] videoCsd, byte[] audioCsd, boolean fragmented, long frameDurUs);
+
     static native long lastHandle();
 
     static native boolean inject(String telemetryDir, String video, String output);
 
     /** Convert raw HEVC + ADTS AAC + gyrf frames to an MP4 (no device needed). */
     static native String muxRaw(String hevc, String aac, String telemetryDir, String output);
+
+    /** Convert raw streams directly into the final file fd; no staging copy. */
+    static native String muxRawFd(String hevc, String aac, String telemetryDir, int fd);
 }

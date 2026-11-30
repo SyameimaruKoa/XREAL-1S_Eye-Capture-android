@@ -112,6 +112,41 @@ final class Mp4TelemetryInjector {
         }
     }
 
+    /** Same conversion, writing straight into the final MediaStore fd. */
+    static String convertRawToMp4Fd(Context context, File hevc, File aac,
+            int width, int height, float fps, long durationUs, int imuRateHz,
+            String orientation, List<GyroflowProto.ImuSample> samples,
+            long firstImuTimeUs, int fd) throws Exception {
+        int frames = (int) Math.max(1L, Math.round(durationUs * fps / 1_000_000.0));
+        long step = Math.max(1L, Math.round(1_000_000.0 / fps));
+        long[] durations = new long[frames];
+        java.util.Arrays.fill(durations, step);
+        List<byte[]> payloads = buildGyrfSamples(width, height, fps, durationUs,
+                imuRateHz, orientation, samples, firstImuTimeUs, 1_000_000L, durations);
+        File dir = new File(context.getCacheDir(), "gyrf_frames_fd");
+        deleteRecursively(dir);
+        if (!dir.mkdirs()) {
+            throw new IOException("cannot create gyrf frame directory");
+        }
+        try {
+            for (int i = 0; i < payloads.size(); i++) {
+                writeAll(new File(dir, String.format(java.util.Locale.US,
+                        "frame_%06d.bin", i + 1)), payloads.get(i));
+            }
+            File aacInput = toAdts(context, aac);
+            try {
+                return GyroflowInjector.muxRawFd(hevc.getAbsolutePath(),
+                        aacInput.getAbsolutePath(), dir.getAbsolutePath(), fd);
+            } finally {
+                if (aacInput != aac) {
+                    aacInput.delete();
+                }
+            }
+        } finally {
+            deleteRecursively(dir);
+        }
+    }
+
     private static File toAdts(Context context, File aac) throws IOException {
         byte[] data = readAll(aac);
         if (data.length >= 2 && (data[0] & 0xff) == 0xff && (data[1] & 0xf0) == 0xf0) {

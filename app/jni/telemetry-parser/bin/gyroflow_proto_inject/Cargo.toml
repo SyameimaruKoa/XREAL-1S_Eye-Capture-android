@@ -1,0 +1,38 @@
+[package]
+name = "gyroflow_proto_inject"
+version = "0.1.0"
+authors = ["Adrian <adrian.eddy@gmail.com>"]
+edition = "2024"
+
+[[bin]]
+name = "gyroflow_proto_inject"
+path = "main.rs"
+
+[lib]
+name = "gyroflow_inject"
+crate-type = ["cdylib"]
+path = "lib.rs"
+
+[dependencies]
+argh = "0.1"
+jni = "0.21"
+telemetry-parser = { path = "../../" }
+prost = "0.14"
+log = "0.4.25"
+simplelog = "0.12"
+# Programmatic muxing — needed because ffmpeg's CLI concat demuxer can't
+# read raw protobuf payloads (it requires a recognized container format).
+# Going through libavformat directly lets us add a `data` stream and write
+# per-frame packets with explicit PTS/DTS/duration in a single pass.
+ffmpeg-next = { version = "9.0.0", default-features = false, features = ["codec", "format", "build"] }
+libc = "0.2"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[patch.crates-io]
+ffmpeg-sys-next = { path = "../../../ffmpeg-sys-next" }

@@ -13,6 +13,11 @@
 - Docker は `docker run` ではなく `docker compose` を使う。
 - Python で pip 等の追加パッケージを使う場合は必ず仮想環境を使う。
 - スクリプト作成時: シェルは `show_help()` で `-h` / `--help` と引数なしにヘルプを表示し UTF-8 で保存。PowerShell は `Get-Help` のコメントベース＋`#region` で実装し UTF-8 BOM で保存。バッチは先頭で shift-JIS を使い、引数なしヘルプはユーザー入力があるまで消えんようにする。Docker 内に組み込む等、人間が直接実行せんものはヘルプ実装不要。引数なしで実行できん場合も同じヘルプを表示する。
+- 検証デバイスはSC-52Bを使用。
+  - 接続方法: sc-52b.bass-uaru.ts.net
+  - 接続プロトコル: SSH.ADB
+  - 画面ロック解除関係: lockctlを使用。PINは0000
+  - 画面操作: 基本はADB-MCPを使用し、ADB-MCPの範囲外、ADB-MCPで操作不能な場合のみ、SSを撮り状況把握、操作を許可
 
 ## 1. 最優先目標
 
@@ -57,8 +62,8 @@
 - トラック構成:
   - `video`: HEVC、SampleEntry = **`hvc1`**、`hvcC` に VPS/SPS/PPS を格納
   - `audio`: AAC-LC 48 kHz / mono、SampleEntry = **`mp4a`**、`esds` box 内の `DecoderSpecificInfo` = **AudioSpecificConfig (ASC)**
-  - `metadata`: **Handler Reference Box (`hdlr`) の Component subtype = `meta`**、Sample Description Box (`stsd`) の SampleEntry = **`gyrf`**、payload = **Gyroflow Protobuf**
-- **`gpmd` は GoPro GPMF（GoPro Metadata Format）の SampleEntry であり、Gyroflow Protobuf には使わん。** FFmpeg は `AV_CODEC_ID_BIN_DATA` を既定で `gpmd` にマップするから、`codec_tag='gyrf'` を明示設定して既定に落とさんようにする。
+  - `metadata`: Sample Description Box (`stsd`) の SampleEntry = **`gpmd`**、payload = **Gyroflow Protobuf**。Gyroflow 公式ドキュメントはこのトラックを `hdlr='meta' / stsd='gyrf'` と表記するが、FFmpeg の MOV muxer が書けるのは `gpmd` のみ（`movenc.c` に `gyrf` は無い）。Gyroflow の detect は SampleEntry 名ではなく magic string `GyroflowProtobuf` で行うため、`gpmd` で正しく動く。
+- FFmpeg は `AV_CODEC_ID_BIN_DATA` を既定で `gpmd` にマップする。`codec_tag` は 0 のまま自動解決に任せ、`gyrf` を強制せん。handler_name は `XREAL IMU` にして GoPro 誤検出を避ける。
 - `gyrf` トラックの各サンプルは **Gyroflow Protobuf の `Main` メッセージ**。`magic_string` は **`GyroflowProtobuf`**。先頭サンプルは `Header` + `FrameMetadata`、以降のサンプルは `FrameMetadata` のみ。映像1フレームにメタデータ1サンプル（1:1）を保つ。detect は magic string で行い、handler name は GoPro 誤検出を避ける任意文字列にする。
 - サンプルテーブル `stts` / `stsc` / `stsz` / `stco`（必要なら `co64`）は完全に揃える。`empty_moov` は禁止。直接 MP4 の `moov` は末尾でよい（標準的な配置）。先頭へ置く `faststart` は second pass になるから**1回書き込みに反する**。
 - `.json` は撮影情報（解像度・fps・時刻・デバイス情報）、`.gcsv` は **GCSV（Gyroflow CSV / gyro csv）形式の IMU バックアップ**。`GYROFLOW IMU LOG` / `version,1.3` / `tscale` `gscale` `ascale` / `t,gx,gy,gz,ax,ay,az`。Gyroflow は MP4 単体で動くが、同名 `.gcsv` サイドカーも読める。
@@ -120,7 +125,7 @@ RAW のみは究極の安全策だから、PC で MP4 にまとめる手段を�
 
 0. **Google フォトでサムネ・記録時間・等速再生が出ること。全保存モードの出力で最優先。** 他条件はこれに従属する。
 0b. `ffprobe` が警告なしに3トラックを読み、ISO BMFF の box 構造に不正が無いこと。
-0c. `ffprobe` でメタデータトラックの **`codec_tag_string=gyrf`**（`gpmd` ではない）を確認。
+0c. `ffprobe` でメタデータトラックが **`codec_tag_string=gpmd`** で、payload 先頭に magic `GyroflowProtobuf` があることを確認。
 1. デフォルトは直接 MP4。Gyroflow が無パッチで `Detected camera: XREAL 1S` を返す。
 2. 直接 MP4・fMP4 とも停止時に sidecar からの再 mux・コピーが走らん（同一ファイルへの追記のみ）。
 3. 2回書き込みを許すのは RAW → 標準 MP4 だけ。
@@ -134,7 +139,7 @@ RAW のみは究極の安全策だから、PC で MP4 にまとめる手段を�
 
 ## 12. 非目標
 
-再エンコード、表示クロップ、レンズプロファイル捏造、720p60／1080p／WQHD、`Android/data` への staging、非 RAW モードでの停止時 remux、HeadlessReceiver の製品化、gcsv 必須化、**`gpmd` の Gyroflow トラックへの使用**、`empty_moov`、`faststart` のための2回目書き込み、**ユーザーが明示せんコードの削除・省略**。
+再エンコード、表示クロップ、レンズプロファイル捏造、720p60／1080p／WQHD、`Android/data` への staging、非 RAW モードでの停止時 remux、HeadlessReceiver の製品化、gcsv 必須化、`gyrf` の強制（FFmpeg が書けん）、`empty_moov`、`faststart` のための2回目書き込み、**ユーザーが明示せんコードの削除・省略**。
 
 ## 13. 出典（AGENTS.md の「実際に調査する」ルールに基づく）
 

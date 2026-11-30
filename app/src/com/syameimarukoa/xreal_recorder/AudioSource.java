@@ -493,7 +493,10 @@ public final class AudioSource {
                             } catch (IOException e) {
                                 throw new IllegalStateException("AAC sidecar write failed", e);
                             }
-                        } else if (muxer != null) {
+                        }
+                        // Diagnostics sidecar is optional; the MP4 audio track
+                        // must always receive the same AAC frame.
+                        if (muxer != null) {
                             muxer.writeAudio(data, info.presentationTimeUs);
                         }
                         if (firstEncodedPtsUs < 0) {
