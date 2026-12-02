@@ -1,12 +1,12 @@
 # XREAL 1S Eye Capture (Android)
 
-XREAL 1S の映像・音声・IMU を Android 端末1台で録画するアプリ（`XREAL Recorder`）じゃ。
+XREAL 1S の映像・音声・IMU を Android 端末1台で録画するアプリ（`XREAL Recorder`）である。
 
 ## 最優先目標
 
-RAW 以外で保存するファイルは ISO BMFF（ISO/IEC 14496-12）に完全準拠した普通の MP4 にする。Google フォト等、柔軟性の効かないプレーヤーでの再生を最優先とする。
+RAW 以外で保存するファイルは ISO BMFF（ISO/IEC 14496-12）に完全準拠した普通の MP4 とする。Google フォト等、柔軟性の効かないプレーヤーでの再生を最優先とする。
 
-「1回書き込み」とは、DCIM の最終ファイルを1つ作り、そこへ撮影中に追記し続けることじゃ。停止時の `moov` 追記は同じストリームの継続だから1回のまま。`Android/data` への staging コピーと、停止時の sidecar からの再 mux は RAW 以外で禁止する。
+「1回書き込み」とは、DCIM の最終ファイルを1つ作り、そこへ撮影中に追記し続けることである。停止時の `moov` 追記も同じストリームの継続であるため1回のままである。`Android/data` への staging コピーと、停止時の sidecar からの再 mux は RAW 以外で禁止する。
 
 ## 保存モード
 
@@ -15,19 +15,19 @@ RAW 以外で保存するファイルは ISO BMFF（ISO/IEC 14496-12）に完全
 | **直接 MP4（デフォルト）** | 1回 | DCIM の最終 fd へ video/audio/メタデータを追記。停止時に末尾へ `moov`。Gyroflow が無パッチで読める |
 | fMP4 | 1回 | 先頭 `moov` + `moof`/`mdat` 追記。クラッシュ耐性を優先する場合 |
 | RAW → 標準 MP4 | 2回（唯一の例外） | sidecar を書き、停止時に端末内で標準 MP4 を生成 |
-| RAW のみ | 1回 | 生データだけ。PC で MP4 に復旧する（究極の安全策） |
+| RAW のみ | 1回 | 生データだけ保存。PC で MP4 に復旧する（究極の安全策） |
 
-画質は `720p/30` `1600p/30` `1600p/60` `UVC HEVC (2048×1512)` の4つ。`720p60` はファームウェアが Start を拒否するから仕様外じゃ。
+画質は `720p/30` `1600p/30` `1600p/60` `UVC HEVC (2048×1512)` の4つである。`720p60` はファームウェアが Start を拒否するため仕様外である。
 
 ## 出力
 
-- MP4 / `.json` / `.gcsv` は `DCIM/100XREAL/VID_yyyyMMdd_HHmmss.*`。
-- MP4 は `MediaStore.Video` に登録。`.json` / `.gcsv` は `MediaStore.Files` が DCIM を拒否するため、SAF で `DCIM/100XREAL` を1回許可して兄弟ファイルとして書く。
+- MP4 / `.json` / `.gcsv` は `DCIM/100XREAL/VID_yyyyMMdd_HHmmss.*` とする。
+- MP4 は `MediaStore.Video` に登録する。`.json` / `.gcsv` は `MediaStore.Files` が DCIM を拒否するため、SAF で `DCIM/100XREAL` を1回許可して兄弟ファイルとして書く。
 - トラック構成:
   - `video`: HEVC / `hvc1`（`hvcC` に VPS/SPS/PPS）
   - `audio`: AAC-LC 48 kHz mono / `mp4a`（`esds` 内の ASC）
-  - `metadata`: `bin_data` SampleEntry = `gpmd`、payload = Gyroflow Protobuf。magic は `GyroflowProtobuf`。detect は SampleEntry 名ではなく magic で行う（`gyrf` は Gyroflow 公式ドキュメントの表記で、FFmpeg の MOV muxer は `gpmd` しか書けん）。
-- gyrf サンプルは映像1フレームに1つ。先頭は `Header` + `FrameMetadata`、以降は `FrameMetadata` のみ。
+  - `metadata`: `bin_data` SampleEntry = `gpmd`、payload = Gyroflow Protobuf。magic は `GyroflowProtobuf`。detect は SampleEntry 名ではなく magic で行う（`gyrf` は Gyroflow 公式ドキュメントの表記であり、FFmpeg の MOV muxer は `gpmd` しか書けない）。
+- gyrf サンプルは映像1フレームに1つとする。先頭は `Header` + `FrameMetadata`、以降は `FrameMetadata` のみとする。
 - IMU 単位: gyro = rad/s → deg/s（×180/π）、accel = g → m/s²（×9.80665）、timestamp = µs・撮影開始0基準。
 
 ## 動作要件
@@ -54,27 +54,27 @@ export GYROFLOW_PROTO_INJECT=/path/to/gyroflow_proto_inject
   VID_20261130_023214.json VID_20261130_023214.mp4
 ```
 
-Windows は `scripts/mux_raw_on_pc.ps1 -Hevc ... -Aac ... -Gcsv ... -Json ... -Output ...` を使う。ヘルプは `-h` / `--help`（PowerShell は `-Help`）。
+Windows は `scripts/mux_raw_on_pc.ps1 -Hevc ... -Aac ... -Gcsv ... -Json ... -Output ...` を使う。ヘルプは `-h` / `--help`（PowerShell は `-Help`）である。
 
-- AAC sidecar は4バイト長プレフィクス付き raw AAC だから、ADTS へ変換してから ffmpeg の stream-copy に渡す。
+- AAC sidecar は4バイト長プレフィクス付き raw AAC であるため、ADTS へ変換してから ffmpeg の stream-copy に渡す。
 - 解像度・fps は `.json` から読み、`1280,720,30` の決め打ちはしない。
-- `gyroflow_proto_inject` は公式ツールじゃ。audio を運ばんから、`ffmpeg -c copy` で先に video+audio の MP4 を作り、そこへ gyrf を注入する。
+- `gyroflow_proto_inject` は公式ツールである。audio を運ばないため、`ffmpeg -c copy` で先に video+audio の MP4 を作り、そこへ gyrf を注入する。
 - 検証は `gyro2bb <出力.mp4>` で `Detected camera: XREAL 1S` を確認する。
 
 `gyroflow_proto_inject` は `app/jni/telemetry-parser/bin/gyroflow_proto_inject` を Rust でビルドして作る。
 
 ## ビルド
 
-Gradle は使わん。JDK 21、Android SDK の `aapt2` / `d8` / `zipalign` / `apksigner` を直接呼ぶ。
+Gradle は使わない。JDK 21、Android SDK の `aapt2` / `d8` / `zipalign` / `apksigner` を直接呼ぶ。
 
 ```sh
 export ANDROID_SDK_ROOT=/path/to/android-sdk
 ./scripts/build.sh          # -h / --help でヘルプ
 ```
 
-Windows は `.\scripts\build.ps1` を使う。両方とも `build/xreal-recorder.apk` を出す。
+Windows は `.\scripts\build.ps1` を使う。両方とも `build/xreal-recorder.apk` を出力する。
 
-Rust ソースは `app/jni/telemetry-parser/` と `app/jni/ffmpeg-sys-next/` にあり、ビルド成果物の `app/src/main/jniLibs/arm64-v8a/libgyroflow_inject.so` を APK へ同梱する。`ffmpeg-sys-next` は Android クロスコンパイル時の nm パス解決と bindgen の target 指定を修正しとる。
+Rust ソースは `app/jni/telemetry-parser/` と `app/jni/ffmpeg-sys-next/` にあり、ビルド成果物の `app/src/main/jniLibs/arm64-v8a/libgyroflow_inject.so` を APK へ同梱する。`ffmpeg-sys-next` は Android クロスコンパイル時の nm パス解決と bindgen の target 指定を修正している。
 
 ## リポジトリ構成
 
