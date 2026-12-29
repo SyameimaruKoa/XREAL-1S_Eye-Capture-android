@@ -72,7 +72,8 @@ public final class AudioUnmuteActivity extends Activity {
         root.addView(title);
 
         TextView description = new TextView(this);
-        description.setText("USB イヤホンとして鳴らすための初期ミュート解除です。");
+        description.setText("USB イヤホンとして鳴らすための初期ミュート解除です。"
+                + "適用は永続設定であり、抜き差しや再起動後も有効です。除去で元に戻ります。");
         root.addView(description);
 
         applyButton = new Button(this);
