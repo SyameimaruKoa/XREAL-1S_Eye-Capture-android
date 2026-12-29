@@ -133,10 +133,19 @@ public final class AudioUnmuteActivity extends Activity {
                 GlassesShell shell = new GlassesShell(usbManager, device);
                 String output;
                 if (apply) {
+                    // フラグ作成後、audio_service 再起動と USB gadget の
+                    // 再列挙を遅延実行する。抜き差しと同じ状態を作るためである。
                     output = shell.exec("touch " + FLAG_PATH
-                            + ";ls -l " + FLAG_PATH);
-                    shell.wakeSmartPa();
-                    message = "適用しました。鳴らない場合は抜き差し後にもう一度適用してください。\n" + output.trim();
+                            + ";ls -l " + FLAG_PATH
+                            + ";nohup sh -c 'sleep 1;"
+                            + "/usr/usrdata/bin/runit/sv restart /etc/services/audio_service;"
+                            + "sleep 2;"
+                            + "UDC=$(cat /sys/kernel/config/usb_gadget/g1/UDC);"
+                            + "echo \"\" > /sys/kernel/config/usb_gadget/g1/UDC;"
+                            + "sleep 2;"
+                            + "echo $UDC > /sys/kernel/config/usb_gadget/g1/UDC"
+                            + "' >/tmp/unmute.log 2>&1 &");
+                    message = "適用しました。再接続後に鳴ります。\n" + output.trim();
                 } else {
                     output = shell.exec("rm -f " + FLAG_PATH
                             + ";ls -l " + FLAG_PATH + " 2>&1");
