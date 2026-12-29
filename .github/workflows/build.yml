@@ -1,10 +1,15 @@
-﻿name: Build APK
+name: Build APK
 
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -107,3 +112,11 @@ jobs:
           name: xreal-recorder
           path: build/xreal-recorder.apk
           if-no-files-found: error
+
+      - name: Upload APK to Release
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" build/xreal-recorder.apk --clobber
