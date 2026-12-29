@@ -33,6 +33,19 @@
             </intent-filter>
         </activity>
 
+        <!-- 音声ミュート解除。カメラ機能とは別物のため独立した入口に隔離する。 -->
+        <activity
+            android:name=".audiounmute.AudioUnmuteActivity"
+            android:icon="@mipmap/ic_audio_unmute"
+            android:exported="true"
+            android:label="XREAL 1S 音声ミュート解除"
+            android:screenOrientation="sensorPortrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".RecordService"
             android:exported="false"

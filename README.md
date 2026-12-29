@@ -86,3 +86,17 @@ Rust ソースは `app/jni/telemetry-parser/` と `app/jni/ffmpeg-sys-next/` に
 - `scripts/mux_raw_on_pc.sh` / `.ps1`: RAW 復旧
 - `scripts/pc_libs/`: AAC→ADTS と GCSV→JSONL の変換ヘルパー
 - `docs/HANDOFF_CURRENT.md`: 調査履歴と検証記録
+
+## 音声ミュート解除
+
+<!-- 情報のみ。日本語構成は別途行う。 -->
+
+- 入口: ランチャーの「XREAL 1S 音声ミュート解除」（アイコン: Google Material Symbols `ai_glasses`）、およびメイン画面最下部の「音声ミュート解除」ボタン
+- 目的: XREAL 1S を USB イヤホンとして使う
+- 原因: グラス内部 `audio_service` の初期値 `host_setMute=1`。`/usrdata/UAC_DEFAULT_NOT_MUTE` が無いと UAC 再生データを破棄する。DP 音声設定ではない（`audio_default_mode=UAC` 実測）
+- 適用: HID `exec_shell_cmd`（msgid `0x700b`）で `/usrdata/UAC_DEFAULT_NOT_MUTE` を作成し、`audio_service` 再起動と USB gadget（configfs `g1` の UDC）再列挙を遅延実行する。抜き差し不要
+- 除去: `/usrdata/UAC_DEFAULT_NOT_MUTE` を削除する。次回起動から効く
+- 永続性: 適用は永続設定。抜き差し・再起動後も有効
+- 実測: Fire HD 8 Plus（LineageOS 18.1）で 440Hz 試験音をグラスマイクで -41〜-58dBFS 計測。SC-52C で適用後に再生確認
+- 注意: Android の音量キーでは UAC コントロールイベントが送られず、SmartPA が起動しない場合がある
+- 実装: `app/src/com/syameimarukoa/xreal_recorder/audiounmute/` に隔離
