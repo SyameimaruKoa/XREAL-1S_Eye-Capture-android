@@ -10,9 +10,12 @@ import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 
 /**
  * XREAL 1S を USB イヤホンとして使うための音声ミュート解除。
@@ -33,8 +36,8 @@ public final class AudioUnmuteActivity extends Activity {
 
     private UsbManager usbManager;
     private TextView statusView;
-    private Button applyButton;
-    private Button removeButton;
+    private MaterialButton applyButton;
+    private MaterialButton removeButton;
     private boolean pendingApply;
 
     private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
@@ -60,38 +63,102 @@ public final class AudioUnmuteActivity extends Activity {
         super.onCreate(savedInstanceState);
         usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
 
+        // 本体画面と同じ Material 3 テーマで、カードを中央に置く。
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER_HORIZONTAL);
-        int padding = (int) (24 * getResources().getDisplayMetrics().density);
+        root.setGravity(Gravity.CENTER);
+        root.setBackgroundColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorSurface, android.graphics.Color.BLACK));
+        int padding = dp(16);
         root.setPadding(padding, padding, padding, padding);
+
+        MaterialCardView card = new MaterialCardView(this);
+        card.setCardBackgroundColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorSurfaceContainer,
+                android.graphics.Color.DKGRAY));
+        card.setStrokeWidth(0);
+        card.setRadius(dp(16));
+        card.setCardElevation(0);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setPadding(dp(16), dp(16), dp(16), dp(16));
+        card.addView(box);
+        root.addView(card, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView title = new TextView(this);
         title.setText("XREAL 1S 音声ミュート解除");
-        title.setTextSize(20);
-        root.addView(title);
+        title.setGravity(Gravity.CENTER);
+        applyTextAppearance(title,
+                com.google.android.material.R.attr.textAppearanceHeadlineSmall);
+        title.setTextColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnSurface,
+                android.graphics.Color.WHITE));
+        box.addView(title, rowParams(0));
 
         TextView description = new TextView(this);
         description.setText("USB イヤホンとして鳴らすための初期ミュート解除です。"
                 + "適用は永続設定であり、抜き差しや再起動後も有効です。除去で元に戻ります。");
-        root.addView(description);
+        description.setGravity(Gravity.CENTER);
+        applyTextAppearance(description,
+                com.google.android.material.R.attr.textAppearanceBodyMedium);
+        description.setTextColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnSurfaceVariant,
+                android.graphics.Color.LTGRAY));
+        box.addView(description, rowParams(dp(8)));
 
-        applyButton = new Button(this);
-        applyButton.setText("適用");
-        applyButton.setOnClickListener(v -> startShell(true));
-        root.addView(applyButton);
+        applyButton = button("適用", true, v -> startShell(true));
+        box.addView(applyButton, rowParams(dp(16)));
 
-        removeButton = new Button(this);
-        removeButton.setText("除去");
-        removeButton.setOnClickListener(v -> startShell(false));
-        root.addView(removeButton);
+        removeButton = button("除去", false, v -> startShell(false));
+        box.addView(removeButton, rowParams(dp(8)));
 
         statusView = new TextView(this);
-        root.addView(statusView);
+        statusView.setGravity(Gravity.CENTER);
+        applyTextAppearance(statusView,
+                com.google.android.material.R.attr.textAppearanceBodyMedium);
+        statusView.setTextColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnSurface,
+                android.graphics.Color.WHITE));
+        box.addView(statusView, rowParams(dp(8)));
 
         setContentView(root);
         registerReceiver(usbReceiver, new IntentFilter(ACTION_USB_PERMISSION),
                 Context.RECEIVER_NOT_EXPORTED);
+    }
+
+    private int dp(int value) {
+        return (int) android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_DIP, value,
+                getResources().getDisplayMetrics());
+    }
+
+    private LinearLayout.LayoutParams rowParams(int topMargin) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = topMargin;
+        return lp;
+    }
+
+    private void applyTextAppearance(TextView view, int attr) {
+        android.util.TypedValue value = new android.util.TypedValue();
+        if (getTheme().resolveAttribute(attr, value, true)) {
+            view.setTextAppearance(value.resourceId);
+        }
+    }
+
+    private MaterialButton button(String text, boolean filled,
+                                  android.view.View.OnClickListener listener) {
+        MaterialButton b = new MaterialButton(this, null,
+                filled ? com.google.android.material.R.attr.materialButtonStyle
+                        : com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setOnClickListener(listener);
+        return b;
     }
 
     @Override
