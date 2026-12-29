@@ -114,14 +114,23 @@ final class GlassesShell {
             boolean claimed = conn.claimInterface(audioControl, true);
             try {
                 int index = (5 << 8) | audioControl.getId();
-                // SET_CUR mute=1 -> 0、volume=-20dB -> 0dB
-                setCur(conn, index, 0x01, new byte[]{1});
+                // SET_CUR mute=1 -> 0、volume=-20dB -> 0dB。
+                // マスター (ch0) だけでなく左右 (ch1/ch2) にも送る。
+                for (int channel = 0; channel <= 2; channel++) {
+                    setCur(conn, index, 0x01, channel, new byte[]{1});
+                }
                 Thread.sleep(500);
-                setCur(conn, index, 0x01, new byte[]{0});
+                for (int channel = 0; channel <= 2; channel++) {
+                    setCur(conn, index, 0x01, channel, new byte[]{0});
+                }
                 Thread.sleep(500);
-                setCur(conn, index, 0x02, new byte[]{0x00, (byte) 0xec});
+                for (int channel = 0; channel <= 2; channel++) {
+                    setCur(conn, index, 0x02, channel, new byte[]{0x00, (byte) 0xec});
+                }
                 Thread.sleep(500);
-                setCur(conn, index, 0x02, new byte[]{0x00, 0x00});
+                for (int channel = 0; channel <= 2; channel++) {
+                    setCur(conn, index, 0x02, channel, new byte[]{0x00, 0x00});
+                }
             } finally {
                 if (claimed) {
                     conn.releaseInterface(audioControl);
@@ -133,8 +142,8 @@ final class GlassesShell {
     }
 
     private void setCur(UsbDeviceConnection conn, int index, int selector,
-                        byte[] data) throws Exception {
-        int result = conn.controlTransfer(0x21, 0x01, selector << 8, index,
+                        int channel, byte[] data) throws Exception {
+        int result = conn.controlTransfer(0x21, 0x01, (selector << 8) | channel, index,
                 data, data.length, 2000);
         if (result != data.length) {
             throw new Exception("UAC SET_CUR selector=" + selector + " failed: " + result);

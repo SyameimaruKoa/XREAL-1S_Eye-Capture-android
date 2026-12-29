@@ -134,16 +134,9 @@ public final class AudioUnmuteActivity extends Activity {
                 String output;
                 if (apply) {
                     output = shell.exec("touch " + FLAG_PATH
-                            + ";nohup /usr/usrdata/bin/runit/sv restart"
-                            + " /etc/services/audio_service >/tmp/sv.log 2>&1 &"
-                            + "ls -l " + FLAG_PATH);
-                    // audio_service 再起動直後はコントロール受付前でイベントが消えるため、
-                    // 待ってから2回送る。
-                    Thread.sleep(5000);
+                            + ";ls -l " + FLAG_PATH);
                     shell.wakeSmartPa();
-                    Thread.sleep(2000);
-                    shell.wakeSmartPa();
-                    message = "適用しました。\n" + output.trim();
+                    message = "適用しました。鳴らない場合は抜き差し後にもう一度適用してください。\n" + output.trim();
                 } else {
                     output = shell.exec("rm -f " + FLAG_PATH
                             + ";ls -l " + FLAG_PATH + " 2>&1");
