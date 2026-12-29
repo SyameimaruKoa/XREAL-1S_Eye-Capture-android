@@ -86,3 +86,7 @@ Rust ソースは `app/jni/telemetry-parser/` と `app/jni/ffmpeg-sys-next/` に
 - `scripts/mux_raw_on_pc.sh` / `.ps1`: RAW 復旧
 - `scripts/pc_libs/`: AAC→ADTS と GCSV→JSONL の変換ヘルパー
 - `docs/HANDOFF_CURRENT.md`: 調査履歴と検証記録
+
+## 音声ミュート解除（カメラとは別機能）
+
+ランチャーの「XREAL 1S 音声ミュート解除」は、カメラとは無関係な独立機能である。XREAL 1S を USB イヤホンとして使う際、グラス内部の初期ミュートで UAC 再生が捨てられる問題に対し、`/usrdata/UAC_DEFAULT_NOT_MUTE` の作成（適用）と削除（除去）を行う。適用後は音量を一度動かすと鳴る。除去は次回起動から効く。
