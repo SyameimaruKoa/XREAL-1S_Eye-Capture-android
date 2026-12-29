@@ -36,6 +36,7 @@
         <!-- 音声ミュート解除。カメラ機能とは別物のため独立した入口に隔離する。 -->
         <activity
             android:name=".audiounmute.AudioUnmuteActivity"
+            android:icon="@mipmap/ic_audio_unmute"
             android:exported="true"
             android:label="XREAL 1S 音声ミュート解除"
             android:screenOrientation="sensorPortrait">
