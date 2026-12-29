@@ -548,7 +548,7 @@ public class MainActivity extends Activity {
 
         // 音声ミュート解除はカメラとは別機能のため、独立画面への入口だけを置く。
         LinearLayout audioUnmuteCard = addCard(root, dp(8));
-        MaterialButton audioUnmuteButton = button("音声ミュート解除（カメラとは別機能）", false,
+        MaterialButton audioUnmuteButton = button("音声ミュート解除", false,
                 v -> startActivity(new Intent(this,
                         com.syameimarukoa.xreal_recorder.audiounmute.AudioUnmuteActivity.class)));
         addRow(audioUnmuteCard, audioUnmuteButton, 0);

@@ -72,8 +72,7 @@ public final class AudioUnmuteActivity extends Activity {
         root.addView(title);
 
         TextView description = new TextView(this);
-        description.setText("USB イヤホンとして鳴らすための初期ミュート解除です。"
-                + "カメラ機能とは無関係です。");
+        description.setText("USB イヤホンとして鳴らすための初期ミュート解除です。");
         root.addView(description);
 
         applyButton = new Button(this);

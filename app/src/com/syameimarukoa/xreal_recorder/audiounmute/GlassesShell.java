@@ -111,7 +111,7 @@ final class GlassesShell {
             throw new Exception("openDevice failed");
         }
         try {
-            boolean claimed = conn.claimInterface(audioControl, false);
+            boolean claimed = conn.claimInterface(audioControl, true);
             try {
                 int index = (5 << 8) | audioControl.getId();
                 // SET_CUR mute=1 -> 0、volume=-20dB -> 0dB
