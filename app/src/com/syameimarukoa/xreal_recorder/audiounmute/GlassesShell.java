@@ -35,6 +35,20 @@ final class GlassesShell {
 
     /** シェルコマンドを実行し、標準出力を返す。失敗時は例外を投げる。 */
     String exec(String command) throws Exception {
+        // 初回は drain 不足や claim 直後で拒否されることがあるため、数回試す。
+        Exception last = null;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            try {
+                return execOnce(command);
+            } catch (Exception e) {
+                last = e;
+                Thread.sleep(1000);
+            }
+        }
+        throw last;
+    }
+
+    private String execOnce(String command) throws Exception {
         UsbInterface hid = null;
         UsbEndpoint out = null;
         UsbEndpoint in = null;
