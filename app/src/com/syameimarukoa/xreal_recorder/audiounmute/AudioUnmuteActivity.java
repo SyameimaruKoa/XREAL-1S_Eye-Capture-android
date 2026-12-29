@@ -137,6 +137,11 @@ public final class AudioUnmuteActivity extends Activity {
                             + ";nohup /usr/usrdata/bin/runit/sv restart"
                             + " /etc/services/audio_service >/tmp/sv.log 2>&1 &"
                             + "ls -l " + FLAG_PATH);
+                    // audio_service 再起動直後はコントロール受付前でイベントが消えるため、
+                    // 待ってから2回送る。
+                    Thread.sleep(5000);
+                    shell.wakeSmartPa();
+                    Thread.sleep(2000);
                     shell.wakeSmartPa();
                     message = "適用しました。\n" + output.trim();
                 } else {
