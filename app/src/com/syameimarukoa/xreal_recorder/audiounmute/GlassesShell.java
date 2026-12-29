@@ -88,6 +88,59 @@ final class GlassesShell {
         }
     }
 
+    /**
+     * ホスト側 UAC コントロール（ミュート・音量）を切り替えて SmartPA を起こす。
+     * Android の音量キーではこのイベントが送られず、無音のままになる。
+     * Audio Control インターフェース 5、再生 Feature Unit 5（実機デスクリプタ確認済み）。
+     */
+    void wakeSmartPa() throws Exception {
+        UsbInterface audioControl = null;
+        for (int i = 0; i < device.getInterfaceCount(); i++) {
+            UsbInterface itf = device.getInterface(i);
+            if (itf.getInterfaceClass() == UsbConstants.USB_CLASS_AUDIO
+                    && itf.getInterfaceSubclass() == 1) {
+                audioControl = itf;
+                break;
+            }
+        }
+        if (audioControl == null) {
+            throw new Exception("Audio control interface not found");
+        }
+        UsbDeviceConnection conn = usbManager.openDevice(device);
+        if (conn == null) {
+            throw new Exception("openDevice failed");
+        }
+        try {
+            boolean claimed = conn.claimInterface(audioControl, false);
+            try {
+                int index = (5 << 8) | audioControl.getId();
+                // SET_CUR mute=1 -> 0、volume=-20dB -> 0dB
+                setCur(conn, index, 0x01, new byte[]{1});
+                Thread.sleep(500);
+                setCur(conn, index, 0x01, new byte[]{0});
+                Thread.sleep(500);
+                setCur(conn, index, 0x02, new byte[]{0x00, (byte) 0xec});
+                Thread.sleep(500);
+                setCur(conn, index, 0x02, new byte[]{0x00, 0x00});
+            } finally {
+                if (claimed) {
+                    conn.releaseInterface(audioControl);
+                }
+            }
+        } finally {
+            conn.close();
+        }
+    }
+
+    private void setCur(UsbDeviceConnection conn, int index, int selector,
+                        byte[] data) throws Exception {
+        int result = conn.controlTransfer(0x21, 0x01, selector << 8, index,
+                data, data.length, 2000);
+        if (result != data.length) {
+            throw new Exception("UAC SET_CUR selector=" + selector + " failed: " + result);
+        }
+    }
+
     private byte[] transfer(UsbDeviceConnection conn, UsbEndpoint out,
                             UsbEndpoint in, byte[] frame) throws Exception {
         int sent = conn.bulkTransfer(out, frame, frame.length, 2000);

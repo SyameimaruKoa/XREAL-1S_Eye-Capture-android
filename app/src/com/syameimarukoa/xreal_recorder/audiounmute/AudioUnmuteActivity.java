@@ -73,7 +73,7 @@ public final class AudioUnmuteActivity extends Activity {
 
         TextView description = new TextView(this);
         description.setText("USB イヤホンとして鳴らすための初期ミュート解除です。"
-                + "カメラ機能とは無関係です。適用後、音量を一度動かしてください。");
+                + "カメラ機能とは無関係です。");
         root.addView(description);
 
         applyButton = new Button(this);
@@ -138,7 +138,8 @@ public final class AudioUnmuteActivity extends Activity {
                             + ";nohup /usr/usrdata/bin/runit/sv restart"
                             + " /etc/services/audio_service >/tmp/sv.log 2>&1 &"
                             + "ls -l " + FLAG_PATH);
-                    message = "適用しました。音量を一度動かしてください。\n" + output.trim();
+                    shell.wakeSmartPa();
+                    message = "適用しました。\n" + output.trim();
                 } else {
                     output = shell.exec("rm -f " + FLAG_PATH
                             + ";ls -l " + FLAG_PATH + " 2>&1");
